@@ -165,10 +165,12 @@ def test_marketplace_revalidates_property_and_closing(api):
     request,offer=request_and_offer(client)
     with factory() as db:
         db.get(m.Propiedad,3).precio=Decimal('3500');db.commit()
+    assert client.get('/api/bolsa/propuestas',headers=headers()).json()[0]['requiere_actualizacion'] is True
     path=f"/api/bolsa/propuestas/{offer['id']}"
     assert client.put(path,headers=headers(),json={'accion':'aceptar','version':1}).status_code==409
     assert client.put(f"/api/bolsa/solicitudes/{request['id']}",headers=headers(),json={'accion':'cerrar','version':1}).status_code==200
     assert client.get('/api/bolsa/propuestas',headers=headers()).json()[0]['estado']=='Rechazada'
+    assert client.get('/api/bolsa/propuestas',headers=headers()).json()[0]['requiere_actualizacion'] is False
 
 
 def test_request_text_edit_is_owned_versioned_idempotent_and_preserves_terms(api):

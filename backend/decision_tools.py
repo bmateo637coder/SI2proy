@@ -449,8 +449,10 @@ def request_json(r, db):
 def offer_json(r, db):
     t = db.get(m.Tenant, r.id_tenant)
     request = db.get(Request, r.id_solicitud)
+    current = db.get(m.Propiedad, r.id_propiedad)
+    outdated = r.estado in ('Propuesta', 'Aceptada') and (not current or not matches(current, request.datos) or property_json(current) != r.datos['inmueble'])
     return {**r.datos, 'id': r.id, 'id_solicitud': r.id_solicitud, 'id_tenant': r.id_tenant, 'solicitante_tenant': request.id_tenant, 'id_propiedad': r.id_propiedad,
-            'inmobiliaria': t.nombre if t else '', 'estado': r.estado, 'version': r.version, 'historial': r.historial}
+            'inmobiliaria': t.nombre if t else '', 'estado': r.estado, 'version': r.version, 'historial': r.historial, 'requiere_actualizacion': bool(outdated)}
 
 
 def event(user, action):
