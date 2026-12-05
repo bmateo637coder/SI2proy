@@ -35,7 +35,7 @@ def test_environment_provider_failure_preserves_previous_download(api,monkeypatc
     client,factory=api
     cached={'servicios':[], 'latitud':-17.73,'longitud':-63.175,'actualizado_en':'2020-01-01T00:00:00+00:00'}
     with factory() as db:
-        p=db.get(m.Propiedad,1);p.latitud=-17.73;p.longitud=-63.175
+        db.add_all([m.Caracteristica(id_propiedad=1,nombre='Latitud',valor='-17.73'), m.Caracteristica(id_propiedad=1,nombre='Longitud',valor='-63.175')])
         db.add(Environment(id_propiedad=1,datos=cached));db.commit()
     monkeypatch.setattr('urllib.request.urlopen',lambda *args,**kwargs:io.BytesIO(b'<html>provider unavailable</html>'))
     r=client.post('/api/decisiones/entorno/1/actualizar',headers=headers(),json={})
