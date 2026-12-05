@@ -135,6 +135,7 @@ def inspect_service(service):
         except (ValueError, TypeError): valid=False
         key_formats.append({'longitud':len(candidate),'formato_valido':valid})
     summary['formato_clave_auditoria'] = key_formats
+    summary['variables_auditoria_en_servicio'] = sum(r['envVar']['key']=='BITACORA_FERNET_KEY' for r in rows)
     for row in rows:
         if row["envVar"]["key"] == "PYTHON_VERSION":
             summary["pythonVersion"] = row["envVar"]["value"]
@@ -166,6 +167,8 @@ def inspect_service(service):
                 if value and len(value) >= 4: detail = detail.replace(value, '[valor oculto]')
             startup.append(safe(detail)[:400])
         if startup: print('Errores de arranque (valores de entorno ocultos): '+json.dumps(sorted(set(startup))),flush=True)
+        frames = sorted(set((Path(name).name, int(line)) for message in messages for name,line in re.findall(r'File "([^"]+)", line (\d+)',message)))
+        if frames: print('Archivos del traceback: '+json.dumps(frames),flush=True)
     except (SystemExit, KeyError, TypeError):
         print('Los logs no están disponibles con este acceso; se conserva el estado del servicio.',flush=True)
 
