@@ -19,6 +19,7 @@ import sprint4_fidelizacion as f
 import sprint4_mantenimiento as mant
 import sprint4_notificaciones as notify
 import commercial as crm
+import decision_tools as decision
 
 router = APIRouter(prefix='/api/servicios', tags=['Sincronización Sprint 4'])
 
@@ -41,6 +42,10 @@ class Comando(BaseModel):
     version: int | None = Field(default=None, ge=1)
 
 
+class VersionOnly(BaseModel):
+    version: int = Field(ge=1)
+
+
 def checked(model, data):
     try: return model.model_validate(data)
     except ValidationError as e: raise HTTPException(422, str(e)) from None
@@ -59,7 +64,25 @@ def sync(body: Comando, db: Session = Depends(get_db), user=Depends(get_current_
     path, method, data = body.ruta, body.metodo, body.datos
     match = re.fullmatch(r'/api/(favoritos|alertas|promociones|comisiones|mantenimiento|bandeja|visitas)(?:/(\d+))?(?:/(costos|fotos|liquidar|leida|leer-todas))?(?:/(\d+))?', path)
     commercial = re.fullmatch(r'/api/(oportunidades|workflow-ia)(?:/(\d+))?', path)
-    if commercial:
+    decision_match = re.fullmatch(r'/api/(decisiones/(escenarios|preferencias)|bolsa/(solicitudes|propuestas))(?:/(\d+))?', path)
+    if decision_match:
+        route, _, _, ident = decision_match.groups()
+        payload = {**data, **({'version': body.version} if body.version is not None else {})}
+        if route == 'decisiones/escenarios':
+            if method == 'POST' and not ident: result = decision.save_scenario(checked(decision.Investment, data), s, user)
+            elif method == 'PUT' and ident: result = decision.edit_scenario(int(ident), checked(decision.InvestmentEdit, payload), s, user)
+            elif method == 'DELETE' and ident: result = decision.delete_scenario(int(ident), checked(VersionOnly, payload).version, s, user)
+            else: raise HTTPException(422, 'Comando de escenario inválido.')
+        elif route == 'decisiones/preferencias' and method == 'PUT' and not ident:
+            result = decision.preferences(checked(decision.EnvironmentPreferences, payload), s, user)
+        elif route.startswith('bolsa/'):
+            if method == 'POST' and not ident:
+                result = (decision.publish(checked(decision.SearchRequest, data), s, user) if route.endswith('solicitudes') else decision.propose(checked(decision.OfferIn, data), s, user))
+            elif method == 'PUT' and ident:
+                result = (decision.close_request(int(ident), checked(decision.Action, payload), s, user) if route.endswith('solicitudes') else decision.agreement(int(ident), checked(decision.Action, payload), s, user))
+            else: raise HTTPException(422, 'Comando de bolsa inválido.')
+        else: raise HTTPException(422, 'Comando de decisiones inválido.')
+    elif commercial:
         entity, ident = commercial.groups()
         if method == 'POST' and ident is None:
             result = (crm.create_opportunity(checked(crm.OpportunityIn, data), s, user) if entity == 'oportunidades'

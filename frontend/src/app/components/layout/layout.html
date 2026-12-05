@@ -15,6 +15,10 @@
             <a routerLink="/dashboard/plan" class="luxury-nav-link" routerLinkActive="active">Plan y sucursales</a>
             </ng-container>
             <p class="nav-section-title">Principal</p>
+              <a routerLink="/dashboard/comparar" class="luxury-nav-link" routerLinkActive="active">Comparador inteligente</a>
+              <a routerLink="/dashboard/rentabilidad" class="luxury-nav-link" routerLinkActive="active">Rentabilidad de inversión</a>
+              <a routerLink="/dashboard/entorno" class="luxury-nav-link" routerLinkActive="active">Entorno del inmueble</a>
+              <a *ngIf="canOperate" routerLink="/dashboard/bolsa" class="luxury-nav-link" routerLinkActive="active">Bolsa entre inmobiliarias</a>
             <a *ngIf="canOperate" routerLink="/dashboard/oportunidades" class="luxury-nav-link" routerLinkActive="active">Embudo comercial · Kanban</a>
             <a *ngIf="canOperate" routerLink="/dashboard/workflow-ia" class="luxury-nav-link" routerLinkActive="active">Workflow inteligente con IA</a>
             <a routerLink="/dashboard/profile" class="luxury-nav-link" routerLinkActive="active">

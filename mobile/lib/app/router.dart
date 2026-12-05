@@ -18,6 +18,7 @@ import '../presentation/screens/forgot_password_screen.dart';
 import '../presentation/screens/map_screen.dart';
 import '../presentation/screens/market_tools_screen.dart';
 import '../presentation/screens/commercial_screen.dart';
+import '../presentation/screens/decision_tools_screen.dart';
 import '../presentation/screens/propiedad_detalle_screen.dart';
 import '../presentation/screens/offline_screen.dart';
 import '../presentation/screens/ia_screen.dart';
@@ -67,6 +68,12 @@ GoRouter createRouter(AuthProvider auth) => GoRouter(
     return null;
   },
   routes: [
+    for (final tool in ['comparar', 'rentabilidad', 'entorno', 'bolsa'])
+      GoRoute(
+        path: '/$tool',
+        builder: (_, _) =>
+            ScopedScreen(builder: (_) => DecisionToolsScreen(tool: tool)),
+      ),
     GoRoute(
       path: '/moneda',
       builder: (_, _) =>

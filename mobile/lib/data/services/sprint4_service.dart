@@ -141,6 +141,21 @@ class Sprint4Service extends ChangeNotifier {
     }
   }
 
+  Future<void> refreshEnvironment(int id) async {
+    if (auth.localSession || auth.needsOnlineLogin)
+      throw StateError(
+        'Conéctate para actualizar los servicios de OpenStreetMap.',
+      );
+    final key = account;
+    await dio.post(
+      '/api/decisiones/entorno/$id/actualizar',
+      data: {},
+      options: options(scope),
+    );
+    if (key != account) throw StateError('La cuenta o inmobiliaria cambió.');
+    await get('/api/decisiones/datos', networkOnly: true);
+  }
+
   Future<Map<String, dynamic>> mutate(
     String method,
     String path, [
@@ -416,6 +431,9 @@ class Sprint4Service extends ChangeNotifier {
       return;
     final key = account;
     final paths = [
+      '/api/decisiones/datos',
+      '/api/decisiones/escenarios',
+      if (staff) ...['/api/bolsa/solicitudes', '/api/bolsa/propuestas'],
       '/api/moneda',
       if (staff) '/api/predicciones',
       '/api/favoritos',
@@ -489,6 +507,25 @@ class Sprint4Service extends ChangeNotifier {
   }
 
   Future<dynamic> project(String path, dynamic source, String key) async {
+    if (path == '/api/decisiones/datos' && source is Map) {
+      final result = jsonDecode(jsonEncode(source)) as Map;
+      final rows = await (await store.database).query(
+        's4_queue',
+        where: 'account=? AND state=?',
+        whereArgs: [key, 'pendiente'],
+        orderBy: 'local_id DESC',
+      );
+      for (final row in rows) {
+        final c = jsonDecode(row['command'] as String);
+        if (c['ruta'] == '/api/decisiones/preferencias')
+          result['preferencias'] = {
+            ...c['datos'] as Map,
+            'version': ((result['preferencias']['version'] as int?) ?? 0) + 1,
+            'pendiente': true,
+          };
+      }
+      return result;
+    }
     if (source is! List ||
         ![
           '/api/favoritos',
@@ -497,6 +534,9 @@ class Sprint4Service extends ChangeNotifier {
           '/api/visitas',
           '/api/oportunidades',
           '/api/workflow-ia',
+          '/api/decisiones/escenarios',
+          '/api/bolsa/solicitudes',
+          '/api/bolsa/propuestas',
         ].contains(path))
       return source;
     final rows = await (await store.database).query(
@@ -535,7 +575,13 @@ class Sprint4Service extends ChangeNotifier {
         }
       } else if (route == path &&
           c['metodo'] == 'POST' &&
-          ['/api/oportunidades', '/api/workflow-ia'].contains(path)) {
+          [
+            '/api/oportunidades',
+            '/api/workflow-ia',
+            '/api/decisiones/escenarios',
+            '/api/bolsa/solicitudes',
+            '/api/bolsa/propuestas',
+          ].contains(path)) {
         result.add({
           ...c['datos'] as Map,
           'id': row['local_id'],
@@ -543,6 +589,9 @@ class Sprint4Service extends ChangeNotifier {
           'pendiente': true,
           'inmobiliaria': 'Inmobiliaria seleccionada',
           'historial': [],
+          'id_tenant': int.tryParse('${row['scope']}'),
+          if (path.startsWith('/api/bolsa/'))
+            'estado': path.endsWith('solicitudes') ? 'Abierta' : 'Propuesta',
           if (path == '/api/workflow-ia')
             ...localCommercialPlan(c['datos']['texto'] as String),
         });

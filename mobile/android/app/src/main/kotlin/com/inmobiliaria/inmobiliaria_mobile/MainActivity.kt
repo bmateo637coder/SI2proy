@@ -10,6 +10,18 @@ class MainActivity : FlutterActivity() {
     private var waiting: (() -> Unit)? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "raices/links").setMethodCallHandler { call, result ->
+            if (call.method != "open") { result.notImplemented(); return@setMethodCallHandler }
+            try {
+                val uri = android.net.Uri.parse(call.argument<String>("url") ?: "")
+                if (uri.scheme != "https" || uri.host !in listOf("www.openstreetmap.org", "openstreetmap.org")) {
+                    result.error("invalid", "El enlace del mapa no es válido.", null)
+                } else {
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                    result.success(true)
+                }
+            } catch (_: Exception) { result.error("open", "No se pudo abrir el navegador para mostrar el mapa.", null) }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "raices/avisos").setMethodCallHandler { call, result ->
             when (call.method) {
                 "activate" -> {

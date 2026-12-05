@@ -31,6 +31,35 @@ class WorkspaceModule {
 }
 
 List<WorkspaceModule> workspaceModules(UserModel? user) => [
+  const WorkspaceModule(
+    'Comparador inteligente',
+    'Hasta cuatro inmuebles y prioridades personales',
+    'Inmuebles',
+    '/comparar',
+    Icons.compare_arrows,
+  ),
+  const WorkspaceModule(
+    'Rentabilidad de inversión',
+    'Alquiler, gastos, vacancia y escenarios',
+    'Operaciones',
+    '/rentabilidad',
+    Icons.calculate_outlined,
+  ),
+  const WorkspaceModule(
+    'Entorno del inmueble',
+    'Hospitales, universidades, transporte y compras',
+    'Inmuebles',
+    '/entorno',
+    Icons.near_me_outlined,
+  ),
+  if (user?.isAdministrator == true || user?.canOperateOffline == true)
+    const WorkspaceModule(
+      'Bolsa entre inmobiliarias',
+      'Solicitudes, colaboración y reparto de comisiones',
+      'Clientes e IA',
+      '/bolsa',
+      Icons.handshake_outlined,
+    ),
   if (user?.isAdministrator == true || user?.canOperateOffline == true) ...[
     const WorkspaceModule(
       'Embudo comercial · Kanban',

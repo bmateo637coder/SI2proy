@@ -27,6 +27,7 @@ export const routes: Routes = [
     component: Layout,
     canActivate: [sessionGuard],
     children: [
+      ...['comparar','rentabilidad','entorno','bolsa'].map(tool => ({path:tool, data:{tool}, canActivate:tool==='bolsa'?[staffGuard]:[], loadComponent:()=>import('./features/analitica/decision-tools').then(m=>m.DecisionToolsPage)})),
       { path: 'oportunidades', canActivate: [staffGuard], loadComponent: () => import('./features/analitica/commercial').then(m => m.CommercialPage) },
       { path: 'workflow-ia', canActivate: [staffGuard], loadComponent: () => import('./features/analitica/commercial').then(m => m.WorkflowPage) },
       { path: 'predicciones', canActivate: [staffGuard], loadComponent: () => import('./features/analitica/market-tools').then(m => m.PredictionsPage) },

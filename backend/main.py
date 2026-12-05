@@ -38,6 +38,7 @@ import vista_global
 import property_media
 import market_tools
 import commercial
+import decision_tools
 from record_integrity import protect_history
 from auth import require_record_scope
 
@@ -51,9 +52,28 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Raíces - Inmobiliaria API", version="2.0.0", lifespan=lifespan)
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+
+@app.exception_handler(RequestValidationError)
+async def readable_validation(_request, error):
+    messages = []
+    for item in error.errors():
+        kind = item['type']
+        field = '.'.join(str(k) for k in item['loc'] if k not in ('body', 'query', 'path'))
+        message = ('Este campo es obligatorio; no puede quedar vacío.' if kind == 'missing' or kind == 'string_too_short' and not str(item.get('input', '')).strip() or kind == 'value_error' and 'obligatorio' in str(item.get('ctx', {}).get('error', ''))
+                   else f"Ingresa al menos {item.get('ctx', {}).get('min_length', 1)} caracteres." if kind == 'string_too_short'
+                   else 'Ingresa un número válido.' if kind in ('int_parsing', 'float_parsing', 'decimal_parsing', 'finite_number')
+                   else 'El valor está fuera del rango permitido.' if kind in ('greater_than', 'greater_than_equal', 'less_than', 'less_than_equal')
+                   else 'Revisa el formato o los valores permitidos para este campo.')
+        messages.append({'loc': item['loc'], 'msg': f'{field}: {message}', 'type': kind})
+    return JSONResponse(status_code=422, content={'detail': messages})
+
 app.include_router(property_media.router)
 app.include_router(market_tools.router)
 app.include_router(commercial.router)
+app.include_router(decision_tools.router)
 
 app.include_router(ia_router.router)
 app.include_router(contratos_router.router)

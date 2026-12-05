@@ -231,3 +231,4 @@ h1, h2, h3, h4, h5, h6 {
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
+.field-feedback{display:block;color:#ad2525;font-size:.85rem;line-height:1.4;margin:.3rem 0} [aria-invalid="true"]{outline:2px solid #bd3434;outline-offset:1px}

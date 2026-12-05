@@ -120,6 +120,59 @@ void main() {
       await tester.tap(find.text('Todo'));
       await tester.pumpAndSettle();
       expect(find.text('Centro de trabajo'), findsOneWidget);
+      await searchWorkspace('comparador');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Comparador inteligente'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Casa 1'));
+      await tester.tap(find.text('Casa 2'));
+      await tester.scrollUntilVisible(
+        find.text('Comparar 2 inmuebles'),
+        200,
+        scrollable: vertical.first,
+      );
+      await tester.tap(find.text('Comparar 2 inmuebles'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Recomendación del asistente'),
+        150,
+        scrollable: vertical.first,
+      );
+      expect(find.text('Recomendación del asistente'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await searchWorkspace('rentabilidad');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rentabilidad de inversión'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('6315'), findsWidgets);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await searchWorkspace('entorno');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Entorno del inmueble'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Hospital de prueba'),
+        200,
+        scrollable: vertical.first,
+      );
+      expect(find.text('Hospital de prueba'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await searchWorkspace('bolsa');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bolsa entre inmobiliarias'));
+      await tester.pumpAndSettle();
+      expect(find.text('Todavía no hay solicitudes.'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await searchWorkspace('multimoneda');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();

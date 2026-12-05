@@ -1,0 +1,105 @@
+from uuid import uuid4
+from decimal import Decimal
+import pytest
+from .conftest import headers
+from database import models as m
+from decision_tools import Environment, Investment, profitability, distance
+
+BASE = dict(nombre='Escenario base', precio='100000', compra_gastos='3000', reforma='2000', alquiler_mensual='700', gastos_anuales='600', mantenimiento_anual='400', vacancia_meses='1', administracion_pct='5')
+
+
+def test_profitability_and_edge_cases():
+    r = profitability(Investment(**BASE))
+    assert r['inversion'] == 105000 and r['ingresos_anuales'] == 7700
+    assert r['neto_anual'] == 6315 and r['rentabilidad_neta_pct'] == 6.01
+    assert r['recuperacion_anos'] == 16.63
+    for extra in [dict(vacancia_meses='12'), dict(alquiler_mensual='0'), dict(administracion_pct='100')]:
+        r = profitability(Investment(**{**BASE, **extra}))
+        assert r['recuperacion_anos'] is None and r['neto_anual'] <= 0
+    with pytest.raises(ValueError): Investment(**{**BASE, 'precio':'NaN'})
+    with pytest.raises(ValueError): Investment(**{**BASE, 'vacancia_meses':'13'})
+    with pytest.raises(ValueError): Investment(**{**BASE, 'nombre':'   '})
+
+
+def test_bundle_scope_comparison_and_environment(api):
+    client, factory = api
+    with factory() as db:
+        db.add_all([m.Caracteristica(id_propiedad=1,nombre='Superficie',valor='100'), m.Caracteristica(id_propiedad=2,nombre='Superficie',valor='200')])
+        db.add(Environment(id_propiedad=3,datos={'servicios':[{'nombre':'Solo empresa 2'}]})); db.commit()
+    b=client.get('/api/decisiones/datos',headers=headers()).json()
+    assert len(b['propiedades'])==2 and b['entornos']=={}
+    assert len(client.get('/api/decisiones/datos',headers={**headers('super',None),'X-Tenant-Scope':'all'}).json()['propiedades'])==3
+    r=client.post('/api/decisiones/comparar',headers=headers(),json={'ids':[1,2], 'prioridades':{'precio':10,'superficie':0,'ubicacion':0,'caracteristicas':0}})
+    assert r.status_code==200 and r.json()['recomendacion_id']==1
+    r=client.post('/api/decisiones/comparar',headers=headers(),json={'ids':[1,2], 'prioridades':{'precio':0,'superficie':10,'ubicacion':0,'caracteristicas':0}})
+    assert r.json()['recomendacion_id']==2
+    for ids,status in [([1,3],404),([1,1],422),([1],422),([1,2,3,4,5],422)]:
+        assert client.post('/api/decisiones/comparar',headers=headers(),json={'ids':ids}).status_code==status
+    assert client.post('/api/decisiones/entorno/3/actualizar',headers=headers(),json={}).status_code==404
+    assert client.post('/api/decisiones/entorno/1/actualizar',headers=headers(),json={}).status_code==422
+    assert round(distance(0,0,0,1))==111195
+
+
+def test_personal_scenarios_sync_receipt_and_conflict(api):
+    client,_=api
+    cmd={'uuid':str(uuid4()),'metodo':'POST','ruta':'/api/decisiones/escenarios','datos':BASE}
+    r=client.post('/api/servicios/sync',headers=headers(),json=cmd)
+    assert r.status_code==200,r.text
+    item=r.json()
+    assert client.post('/api/servicios/sync',headers=headers(),json=cmd).json()['id']==item['id']
+    assert len(client.get('/api/decisiones/escenarios',headers=headers()).json())==1
+    assert client.get('/api/decisiones/escenarios',headers=headers('agent1',1)).json()==[]
+    edit={**BASE,'alquiler_mensual':'800','version':1}
+    assert client.put(f"/api/decisiones/escenarios/{item['id']}",headers=headers(),json=edit).json()['version']==2
+    r=client.put(f"/api/decisiones/escenarios/{item['id']}",headers=headers(),json=edit)
+    assert r.status_code==409 and r.json()['detail']['servidor']['version']==2
+    assert client.delete(f"/api/decisiones/escenarios/{item['id']}?version=2",headers=headers('agent1',1)).status_code==404
+    cmd={'uuid':str(uuid4()),'metodo':'PUT','ruta':'/api/decisiones/preferencias','datos':{'hospitales':9,'version':0}}
+    assert client.post('/api/servicios/sync',headers=headers(),json=cmd).json()['version']==1
+    assert client.post('/api/servicios/sync',headers=headers(),json=cmd).json()['version']==1
+    assert client.put('/api/decisiones/preferencias',headers=headers(),json={'version':0}).status_code==409
+    assert client.get('/api/decisiones/datos',headers=headers()).json()['preferencias']['hospitales']==9
+
+
+def request_and_offer(client):
+    request=client.post('/api/bolsa/solicitudes',headers=headers(),json=dict(titulo='Buscar casa familiar',descripcion='Casa para una familia, sin datos personales.',operacion='Venta',presupuesto='5000',zona='',habitaciones=0)).json()
+    offer=client.post('/api/bolsa/propuestas',headers=headers('admin2',2),json=dict(id_solicitud=request['id'],id_propiedad=3,mensaje='Ofrecemos esta casa disponible.',comision_total_pct='3',reparto_solicitante_pct='40'))
+    assert offer.status_code==200,offer.text
+    return request,offer.json()
+
+
+def test_marketplace_two_party_agreement_and_permissions(api):
+    client,_=api
+    request,offer=request_and_offer(client)
+    assert offer['reparto_oferente_pct']==60
+    assert client.get('/api/bolsa/solicitudes',headers=headers('client1',1)).status_code==403
+    assert client.get('/api/bolsa/propuestas',headers=headers('client1',1)).status_code==403
+    assert len(client.get('/api/bolsa/solicitudes',headers=headers('admin2',2)).json())==1
+    path=f"/api/bolsa/propuestas/{offer['id']}"
+    assert client.put(path,headers=headers('admin2',2),json={'accion':'aceptar','version':1}).status_code==409
+    assert client.put(path,headers=headers(),json={'accion':'confirmar','version':1}).status_code==409
+    assert client.put(path,headers=headers(),json={'accion':'aceptar','version':1}).json()['estado']=='Aceptada'
+    assert client.put(path,headers=headers(),json={'accion':'aceptar','version':1}).status_code==409
+    assert client.put(path,headers=headers('admin2',2),json={'accion':'confirmar','version':2}).json()['estado']=='Acordada'
+    assert client.get('/api/bolsa/solicitudes',headers=headers()).json()[0]['estado']=='Acordada'
+    assert client.put(path,headers=headers('admin2',2),json={'accion':'retirar','version':3}).status_code==409
+    assert client.get('/gestion_contractual/contratos',headers=headers()).json()==[]
+
+
+def test_marketplace_revalidates_property_and_closing(api):
+    client,factory=api
+    request,offer=request_and_offer(client)
+    with factory() as db:
+        db.get(m.Propiedad,3).precio=Decimal('3500');db.commit()
+    path=f"/api/bolsa/propuestas/{offer['id']}"
+    assert client.put(path,headers=headers(),json={'accion':'aceptar','version':1}).status_code==409
+    assert client.put(f"/api/bolsa/solicitudes/{request['id']}",headers=headers(),json={'accion':'cerrar','version':1}).status_code==200
+    assert client.get('/api/bolsa/propuestas',headers=headers()).json()[0]['estado']=='Rechazada'
+
+
+def test_required_fields_are_readable(api):
+    client,_=api
+    r=client.post('/api/decisiones/escenarios',headers=headers(),json={**BASE,'nombre':'   '})
+    assert r.status_code==422 and 'vacío' in r.json()['detail'][0]['msg']
+    r=client.post('/api/bolsa/solicitudes',headers=headers(),json={})
+    assert r.status_code==422 and 'obligatorio' in r.json()['detail'][0]['msg']

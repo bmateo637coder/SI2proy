@@ -1,0 +1,10 @@
+import { describe, it, expect } from 'vitest';
+import { investmentDefaults, investmentResult, prioritiesDefaults, compareProperties, nearbyServices } from './decision-math';
+const rows=[{id:1,titulo:'Casa A',operacion:'Venta',precio:100000,superficie:100,zona:'Centro',direccion:'Zona centro',habitaciones:2,garaje:true,amueblado:false},{id:2,titulo:'Casa B',operacion:'Venta',precio:200000,superficie:200,zona:'Norte',direccion:'Zona norte',habitaciones:3,garaje:false,amueblado:true}];
+describe('Decisiones reproducibles sin conexión',()=>{
+ it('incluye vacancia, administración y gastos anuales',()=>{const r=investmentResult(investmentDefaults());expect(r.inversion).toBe(105000);expect(r.neto_anual).toBe(6315);expect(r.recuperacion_anos).toBe(16.63);});
+ it('no inventa recuperación y rechaza vacíos, NaN y fuera de rango',()=>{expect(investmentResult({...investmentDefaults(),vacancia_meses:12})?.recuperacion_anos).toBeNull();for(const b of [{precio:0},{precio:null},{alquiler_mensual:''},{vacancia_meses:13},{administracion_pct:101},{precio:NaN}])expect(investmentResult({...investmentDefaults(),...b})).toBeNull();});
+ it('cambia el ganador según prioridades explícitas',()=>{const p={...prioritiesDefaults(),precio:10,superficie:0,ubicacion:0,caracteristicas:0};expect(compareProperties(rows,p).resultados[0].id).toBe(1);expect(compareProperties(rows,{...p,precio:0,superficie:10}).resultados[0].id).toBe(2);});
+ it('rechaza selección duplicada de operaciones y pesos nulos',()=>{expect(()=>compareProperties([rows[0]],prioritiesDefaults())).toThrow();expect(()=>compareProperties([rows[0],{...rows[1],operacion:'Alquiler'}],prioritiesDefaults())).toThrow();expect(()=>compareProperties(rows,{...prioritiesDefaults(),precio:0,superficie:0,ubicacion:0,caracteristicas:0})).toThrow();});
+ it('pondera la cercanía del servicio por categoría y radio',()=>{const env={servicios:[{categoria:'hospitales',distancia_m:100},{categoria:'transporte',distancia_m:3000}]};const r=nearbyServices(env,{hospitales:10,universidades:0,transporte:0,supermercados:0,radio_m:1000});expect(r.puntaje).toBe(90);expect(r.servicios.length).toBe(1);});
+});

@@ -101,6 +101,53 @@ class MobileServer implements HttpClientAdapter {
     final data = options.data is String
         ? jsonDecode(options.data)
         : options.data;
+    if (options.path == '/api/decisiones/datos')
+      return json({
+        'propiedades': [
+          for (final tid in all ? [1, 2] : [tenant])
+            {
+              ...property(tid),
+              'id': tid,
+              'operacion': 'Venta',
+              'superficie': 100 * tid,
+              'habitaciones': tid + 1,
+              'zona': 'Centro',
+              'garaje': true,
+              'amueblado': false,
+              'caracteristicas': [],
+            },
+        ],
+        'preferencias': {
+          'hospitales': 3,
+          'universidades': 3,
+          'transporte': 3,
+          'supermercados': 3,
+          'radio_m': 2000,
+          'version': 0,
+        },
+        'entornos': {
+          '1': {
+            'servicios': [
+              {
+                'nombre': 'Hospital de prueba',
+                'categoria': 'hospitales',
+                'distancia_m': 500,
+                'url': 'https://www.openstreetmap.org/node/1',
+              },
+            ],
+            'fuente': 'Fixture de pruebas',
+            'fuente_url': 'https://www.openstreetmap.org/copyright',
+            'actualizado_en': '2026-12-04T12:00:00Z',
+            'aviso': 'Datos ficticios exclusivos de pruebas.',
+          },
+        },
+      });
+    if ([
+      '/api/decisiones/escenarios',
+      '/api/bolsa/solicitudes',
+      '/api/bolsa/propuestas',
+    ].contains(options.path))
+      return json([]);
     if (options.path.startsWith('/api/offline/reservas/') &&
         options.path.endsWith('/cancelar'))
       return json({
