@@ -35,10 +35,18 @@ def populate(api, apply=False, environments=True):
             requests.append(r);counts['solicitudes_creadas']+=1
     offers=api.call('/api/bolsa/propuestas',tid='all')
     for index,tid in enumerate((1,2,3)):
+        existing=next((o for o in offers if o['id_tenant']==tid and o['mensaje'].startswith(MARK)),None)
+        if existing:
+            r=next(r for r in requests if r['id']==existing['id_solicitud'])
+            if index>=1 and existing['estado']=='Propuesta' and r['estado']=='Abierta':
+                existing=api.call('/api/bolsa/propuestas/'+str(existing['id']),body={'accion':'aceptar','version':existing['version']},tid=r['id_tenant'],method='PUT')
+            if index==2 and existing['estado']=='Aceptada' and r['estado']=='Abierta':
+                api.call('/api/bolsa/propuestas/'+str(existing['id']),body={'accion':'confirmar','version':existing['version']},tid=tid,method='PUT')
+            continue
         available=[p for p in bundles[tid]['propiedades'] if p['estado']=='Disponible']
         if not available:continue
         p=available[0]
-        r=next((r for r in requests if r['titulo'].startswith(MARK) and r['id_tenant']!=tid and r['operacion']==p['operacion'] and r['estado']=='Abierta'),None)
+        r=next((r for r in requests if r['titulo'].startswith(MARK) and r['id_tenant']==tid%3+1 and r['operacion']==p['operacion'] and r['estado']=='Abierta'),None)
         if not r:continue
         if any(o['id_solicitud']==r['id'] and o['id_propiedad']==p['id'] for o in offers):continue
         o=api.call('/api/bolsa/propuestas', body=dict(id_solicitud=r['id'],id_propiedad=p['id'],mensaje=f'{MARK} Propuesta académica: comisión y reparto de ejemplo, sin operación comercial real.',comision_total_pct=3,reparto_solicitante_pct=50),tid=tid,method='POST');counts['propuestas_creadas']+=1

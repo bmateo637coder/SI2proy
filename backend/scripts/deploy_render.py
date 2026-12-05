@@ -246,6 +246,18 @@ def deploy(service, url):
         print('La auditoría se conserva en PostgreSQL; no se vuelve a importar una copia de los mismos registros.', flush=True)
     else:
         audit = backup_audit(service, url)
+    from cryptography.fernet import Fernet
+    key = next((r['envVar']['value'] for r in variables if r['envVar']['key']=='BITACORA_FERNET_KEY'), '')
+    try: Fernet(key.encode())
+    except (ValueError, TypeError): raise SystemExit('La clave de auditoría configurada no es válida; se conserva la versión activa.') from None
+    if persistent_audit:
+        _, call = audit_session(service, url)
+        records = call('/admin/bitacora?' + urlencode({'dev_key':key}))
+        if not isinstance(records,list): raise SystemExit('No se pudo verificar la clave de la auditoría activa.')
+        print('Clave existente verificada con la bitácora activa; no se rota ni se imprime.',flush=True)
+    # Reaplicar el mismo valor verificado fuerza su inclusión en la configuración
+    # del siguiente arranque. No se genera ni sustituye la clave de cifrado.
+    api(f"services/{service_id}/env-vars/BITACORA_FERNET_KEY", "PUT", {"value":key})
     # Solo se actualiza Python: las credenciales y DATABASE_URL se conservan.
     api(f"services/{service_id}/env-vars/PYTHON_VERSION", "PUT", {"value": "3.12.10"})
     api(f"services/{service_id}", "PATCH", {

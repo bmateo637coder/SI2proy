@@ -15,12 +15,15 @@ class RegistroAuditoria(Base):
     identidad = Column(String(80), nullable=False, unique=True)
     contenido = Column(Text, nullable=False)
 
-_fernet_key = os.getenv("BITACORA_FERNET_KEY")
+_fernet_key = (os.getenv("BITACORA_FERNET_KEY") or '').strip()
 if not _fernet_key:
     raise RuntimeError("BITACORA_FERNET_KEY debe estar configurada antes de iniciar la aplicación.")
 
 DEV_SECRET_KEY = _fernet_key.encode("utf-8")
-fernet = Fernet(DEV_SECRET_KEY)
+try:
+    fernet = Fernet(DEV_SECRET_KEY)
+except ValueError:
+    raise RuntimeError(f'BITACORA_FERNET_KEY no tiene formato Fernet válido en el proceso de arranque (longitud: {len(DEV_SECRET_KEY)} bytes). No se generó otra clave para conservar el historial.') from None
 LOG_FILE_PATH = os.path.join(os.path.dirname(__file__), "bitacora_segura.log")
 
 def log_accion_segura(ip: str, usuario: str, accion: str):
