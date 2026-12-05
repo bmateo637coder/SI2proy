@@ -1,5 +1,7 @@
 # Comparación, inversión, colaboración y entorno
 
+Versión actual: [descargar Android 3.4.1](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.4.1-43/Raices-3.4.1.apk) · [versión y SHA-256](https://github.com/bmateo637coder/SI2proy/releases/tag/mobile-3.4.1-43). Incluye selección por operación, validaciones y correcciones de las cuatro herramientas.
+
 Las cuatro herramientas tienen pantallas Angular y Flutter nativas. En la web se encuentran en el menú principal; en Android, en «Todo» usando el buscador del centro de trabajo.
 
 | Herramienta | Web | Android |
@@ -49,7 +51,7 @@ La migración crea tablas nuevas de forma aditiva sin reemplazar datos anteriore
 
 La web muestra mensajes en español junto a campos vacíos, formatos inválidos y valores fuera de rango. Los formularios nuevos Android validan campos vacíos, espacios, rangos, enteros y decimales. La API devuelve errores con el nombre del campo y rechaza texto obligatorio vacío también en entidades administrativas existentes.
 
-## Entrega Android 3.4.0 y comprobaciones del 5 de diciembre de 2026
+## Historial de entrega Android 3.4.0 y comprobaciones del 5 de diciembre de 2026
 
 - [Abrir la web publicada](https://bmateo637coder.github.io/SI2proy/login).
 - [Descargar APK 3.4.0](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.4.0-40/Raices-3.4.0.apk) y [consultar versión y huella](https://github.com/bmateo637coder/SI2proy/releases/tag/mobile-3.4.0-40).
@@ -65,3 +67,17 @@ La comprobación final encontró cuatro entornos descargados por inmobiliaria: 1
 APK: paquete `com.inmobiliaria.inmobiliaria_mobile`, versión `3.4.0`, código `2740`, 64 646 270 bytes. SHA-256 del archivo: `e464f2064ca7f085672f03b351f7f3581aca9ede0a54480e4a2ec447b8431f85`. Certificado SHA-256: `bf728aa48472f871efb796107ebeb25e3c4484a843232952bb915bf12953ecd2`, igual al de la versión anterior. Se verificó también la descarga pública sin autenticación. Instalar encima de la app anterior, abrir una vez con Internet y esperar la descarga antes de usarla offline.
 
 La API normaliza la representación Base64 de la clave de auditoría conservando los mismos 32 bytes de cifrado. El despliegue comprobó el acceso a la bitácora con la clave existente antes de actualizar; no se rotó la clave ni se sustituyó el historial. En producción, `RAICES_AUDIT_KEY` contiene la misma clave que `BITACORA_FERNET_KEY` y `RAICES_AUDIT_SHA256` su huella de comprobación. Si se administra esa configuración, mantener las tres variables coherentes.
+
+## Correcciones de uso en web y Android 3.4.1
+
+El mensaje «Selecciona inmuebles de la misma operación» correspondía a la regla que compara precios dentro de Venta, Alquiler o Anticrético. La pantalla ahora garantiza esa selección y la limpia al cambiar la operación. El botón requiere al menos dos alternativas y la lista impide superar cuatro. En Android la selección ocupa una lista desplazable y el botón de comparación permanece disponible al pie de la pantalla.
+
+Las consultas de entorno se deshabilitan si falta la ubicación y explican dónde completarla. En la bolsa se excluyen propiedades con propuestas activas para la misma solicitud; la web desplaza la vista al formulario de propuesta. Editar o crear una variante de inversión también dirige al formulario correspondiente. Los nombres de las variantes respetan el límite de 120 caracteres.
+
+Los errores de validación y los motivos de conflicto se muestran en español sin respuestas técnicas completas ni avisos duplicados. Al detectar una versión obsoleta se vuelven a consultar los datos actuales; el editor Android evita reenviar esa misma edición. Las propuestas en conflicto permanecen disponibles para revisión en Sincronización de servicios.
+
+La [validación del código de esta revisión](https://github.com/bmateo637coder/SI2proy/actions/runs/47561178298) completó 114 pruebas backend, compilación Angular, 17 pruebas unitarias web, 23 recorridos Playwright y 37 pruebas Flutter. Incluye regresiones para cambio de operación, ubicación ausente, propuestas duplicadas y mensajes de conflicto. La comprobación sobre la web publicada completó creación, edición y eliminación de un escenario personal, guardado de preferencias y publicación, oferta, aceptación y confirmación de una colaboración entre dos inmobiliarias, sin ventas ni pagos. También comprobó comparación, entorno real, consulta de escenarios offline y ancho de 375 píxeles, sin errores JavaScript.
+
+La integración Android de la [ejecución 47561196756](https://github.com/bmateo637coder/SI2proy/actions/runs/47561196756) completó las tres suites del emulador con SQLite nativo. El recorrido de las nuevas herramientas comprueba cambio de operación y reinicio de selección, comparación explicada, configuración y guardado de un escenario, preferencias del entorno y publicación de una solicitud desde una inmobiliaria concreta. La espera del test sigue el resultado de la escritura nativa, que puede terminar entre fotogramas, para comprobar su confirmación efectiva.
+
+La entrega Android 3.4.1 usa el paquete `com.inmobiliaria.inmobiliaria_mobile`, código `2843`, SDK mínimo 24 y objetivo 36; ocupa 64662654 bytes. SHA-256: `bfaebacf37533732f0a3768379a3d2da9dea0d79ce02420f6164ff0cb3649740`. Se comprobó el certificado `bf728aa48472f871efb796107ebeb25e3c4484a843232952bb915bf12953ecd2`, igual al anterior, y la descarga pública sin autenticación coincide con el artefacto firmado. Código del APK: `753d94cde668fde5118d6cca985a32e03a36dc28`. Instalar sobre la versión anterior y abrir una vez con Internet para actualizar la copia local.
