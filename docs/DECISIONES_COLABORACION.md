@@ -27,7 +27,9 @@ La solicitante acepta las condiciones y la oferente confirma el acuerdo. Solo en
 
 ## Entorno
 
-Se consulta [Overpass QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL) de OpenStreetMap para hospitales, universidades, supermercados y transporte dentro de 5 km. Los resultados se guardan en SQL con fuente, coordenadas y fecha; consultas recientes de la misma ubicación reutilizan la descarga durante 24 horas. No se solicitan datos de ubicación del teléfono. Una ficha sin coordenadas explica cómo completarlas, sin inventar ubicaciones. Si cambian las coordenadas del inmueble se excluye la descarga de la ubicación anterior.
+Se consulta [Overpass QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overpass_QL) de OpenStreetMap para hospitales, universidades, supermercados y transporte dentro de 5 km. Se usan las instancias con cobertura mundial de Private.coffee y VK Maps, incluidas en la [lista pública de proveedores](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances). Se intenta una alternativa cuando falla la primera, con espera acotada. No se guardan respuestas parciales ni páginas HTML de error como si fueran una consulta vacía correcta. Una caída del proveedor conserva la última descarga válida y muestra un mensaje para reintentar. Cada consulta limita la respuesta a 500 elementos; no es un inventario exhaustivo de la zona.
+
+Los resultados se guardan en SQL con fuente, proveedor, coordenadas y fecha; consultas recientes de la misma ubicación reutilizan la descarga durante 24 horas. No se solicitan datos de ubicación del teléfono. Una ficha sin coordenadas explica cómo completarlas, sin inventar ubicaciones. Si cambian las coordenadas del inmueble se excluye la descarga de la ubicación anterior.
 
 Cada cliente guarda importancia de 0 a 10 por categoría y radio de 200 a 5000 metros. El ajuste considera el servicio más próximo por categoría y su distancia relativa dentro del radio. Se muestran nombres, categorías, distancias y enlaces al mapa. Las distancias son en línea recta, no tiempos de viaje. OpenStreetMap puede tener cobertura incompleta: no encontrar un servicio no confirma que no exista. Las consultas nuevas al proveedor requieren Internet; las descargas anteriores y los cálculos quedan disponibles sin conexión.
 
@@ -40,3 +42,18 @@ La descarga automática añade inmuebles autorizados, entornos ya consultados, e
 La migración crea tablas nuevas de forma aditiva sin reemplazar datos anteriores. `scripts/populate_decision_demo.py` crea únicamente ejemplos `[DEMO DEC]`: tres escenarios por alcance, solicitudes y propuestas en varios estados. Las consultas del entorno usan datos reales de OpenStreetMap, no puntos de interés ficticios. La carga es repetible sin duplicar ejemplos y no modifica inmuebles, contraseñas ni movimientos financieros.
 
 La web muestra mensajes en español junto a campos vacíos, formatos inválidos y valores fuera de rango. Los formularios nuevos Android validan campos vacíos, espacios, rangos, enteros y decimales. La API devuelve errores con el nombre del campo y rechaza texto obligatorio vacío también en entidades administrativas existentes.
+
+## Entrega Android 3.4.0 y comprobaciones del 5 de diciembre de 2026
+
+- [Abrir la web publicada](https://bmateo637coder.github.io/SI2proy/login).
+- [Descargar APK 3.4.0](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.4.0-40/Raices-3.4.0.apk) y [consultar versión y huella](https://github.com/bmateo637coder/SI2proy/releases/tag/mobile-3.4.0-40).
+- [Pruebas completas de API, Angular y Flutter](https://github.com/bmateo637coder/SI2proy/actions/runs/47548631617): 112 pruebas API, 17 unitarias web, 20 recorridos Playwright y 35 pruebas Flutter.
+- [Integración Android y compilación firmada](https://github.com/bmateo637coder/SI2proy/actions/runs/47472317005): tres suites en emulador, SQLite nativo y navegación de las cuatro herramientas nuevas. La primera ejecución tuvo una interrupción de conexión del emulador; la repetición terminó correctamente sin omitir pruebas.
+
+La comprobación adicional sobre producción inició sesión como SaaS, comparó inmuebles reales, consultó tres escenarios del alcance global, verificó un acuerdo confirmado por ambas partes y mostró servicios reales del entorno. Se repitió la consulta de escenarios sin conexión. Las pantallas se comprobaron a 1440 y 375 píxeles, sin desbordamiento del contenido ni errores JavaScript.
+
+Se crearon 12 escenarios personales de muestra (tres por inmobiliaria y tres en «Todas»), nueve solicitudes y tres propuestas en estados Propuesta, Aceptada y Acordada. Repetir la carga no añadió duplicados. Los 37 inmuebles y 16 contratos preexistentes conservaron sus cantidades por empresa; no se registraron ventas ni pagos por estos ejemplos. Los entornos dependen de disponibilidad y cobertura del proveedor: una descarga fallida se informa y no se reemplaza con puntos ficticios.
+
+APK: paquete `com.inmobiliaria.inmobiliaria_mobile`, versión `3.4.0`, código `2740`, 64 646 270 bytes. SHA-256 del archivo: `e464f2064ca7f085672f03b351f7f3581aca9ede0a54480e4a2ec447b8431f85`. Certificado SHA-256: `bf728aa48472f871efb796107ebeb25e3c4484a843232952bb915bf12953ecd2`, igual al de la versión anterior. Se verificó también la descarga pública sin autenticación. Instalar encima de la app anterior, abrir una vez con Internet y esperar la descarga antes de usarla offline.
+
+La API normaliza la representación Base64 de la clave de auditoría conservando los mismos 32 bytes de cifrado. El despliegue comprobó el acceso a la bitácora con la clave existente antes de actualizar; no se rotó la clave ni se sustituyó el historial. En producción, `RAICES_AUDIT_KEY` contiene la misma clave que `BITACORA_FERNET_KEY` y `RAICES_AUDIT_SHA256` su huella de comprobación. Si se administra esa configuración, mantener las tres variables coherentes.

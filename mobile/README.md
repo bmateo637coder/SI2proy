@@ -1,10 +1,12 @@
-# Raíces para Android · 3.3.0
+# Raíces para Android · 3.4.0
 
 Aplicación Flutter conectada a `https://raices-backend-n1yy.onrender.com`.
 
 ## Descargar
 
-El workflow **Build APK Release** genera `Raices-3.3.0.apk` y su SHA-256 después del análisis de Dart, las pruebas Flutter, la integración en emulador Android y la verificación de firma. La descarga pública es [Raíces 3.3.0](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.3.0-38/Raices-3.3.0.apk) ([versión y SHA-256](https://github.com/bmateo637coder/SI2proy/releases/tag/mobile-3.3.0-38)). Conserva la firma anterior: instalar encima de la versión existente, sin desinstalar ni borrar los datos. No requiere introducir una clave de Gemini en el teléfono.
+El workflow **Build APK Release** genera `Raices-3.4.0.apk` y su SHA-256 después del análisis de Dart, las pruebas Flutter, la integración en emulador Android y la verificación de firma. La descarga pública es [Raíces 3.4.0](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.4.0-40/Raices-3.4.0.apk) ([versión y SHA-256](https://github.com/bmateo637coder/SI2proy/releases/tag/mobile-3.4.0-40)). Conserva la firma anterior: instalar encima de la versión existente, sin desinstalar ni borrar los datos. No requiere introducir una clave de Gemini en el teléfono.
+
+Las cuatro herramientas nuevas están en **Todo → Centro de trabajo**: **Comparador inteligente**, **Rentabilidad de inversión**, **Bolsa entre inmobiliarias** y **Entorno del inmueble**. Tienen pantallas Flutter nativas y cálculos locales; escenarios, preferencias y colaboración se sincronizan con revisión de conflictos. Las primeras descargas y las consultas nuevas de servicios cercanos requieren Internet. [Funcionamiento, fórmulas y validación](../docs/DECISIONES_COLABORACION.md).
 
 ## Superadministrador SaaS
 
