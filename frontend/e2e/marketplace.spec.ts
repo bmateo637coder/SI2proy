@@ -6,7 +6,7 @@ const searches=[
  {id:3,id_tenant:1,inmobiliaria:'Raíces Inmobiliaria',titulo:'Búsqueda anterior de vivienda',descripcion:'Esta solicitud ya no recibe propuestas nuevas.',operacion:'Venta',presupuesto:100000,zona:'',habitaciones:0,estado:'Cerrada',version:2,historial:[]},
 ];
 
-test.beforeEach(async({page})=>{await page.addInitScript(()=>{const user={ci:'market-test',id_rol:1,id_tenant:null,nombre:'SaaS',permisos:[]};for(const[k,v]of Object.entries({user:JSON.stringify(user),token:'test',permissions:'[]',user_role:'1',selected_tenant:'1'}))localStorage.setItem(k,v);});});
+test.beforeEach(async({page},info)=>{await page.addInitScript((scope)=>{const user={ci:'market-test',id_rol:1,id_tenant:null,nombre:'SaaS',permisos:[]};for(const[k,v]of Object.entries({user:JSON.stringify(user),token:'test',permissions:'[]',user_role:'1',selected_tenant:scope}))localStorage.setItem(k,v);},info.title.startsWith('global view')?'all':'1');});
 
 test('filters clear requests and allows correcting text without changing search terms',async({page})=>{
  const rows=structuredClone(searches);let writes=0;let payload:any;
@@ -20,7 +20,7 @@ test('filters clear requests and allows correcting text without changing search 
 });
 
 test('global view is readable on a phone and explains how to publish',async({page})=>{
- await page.setViewportSize({width:375,height:812});await page.addInitScript(()=>localStorage.setItem('selected_tenant','all'));const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.setViewportSize({width:375,height:812});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/raices-backend-n1yy.onrender.com/**',route=>{const path=new URL(route.request().url()).pathname;return route.fulfill({json:path==='/api/decisiones/datos'?{propiedades:[],entornos:{},preferencias:{version:0}}:path==='/api/bolsa/solicitudes'?searches:[]});});
  await page.goto('/dashboard/bolsa');await expect(page.getByRole('button',{name:'Crear solicitud'})).toBeDisabled();await expect(page.getByText(/Selecciona una inmobiliaria en la barra superior/)).toBeVisible();await expect(page.getByRole('button',{name:'Editar texto'})).toHaveCount(0);await expect(page.locator('.request-card')).toHaveCount(2);expect(await page.locator('.luxury-main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBeTruthy();await page.getByRole('button',{name:/Propuestas y acuerdos/}).click();await expect(page.getByText('No hay propuestas en esta selección')).toBeVisible();expect(errors).toEqual([]);
 });
