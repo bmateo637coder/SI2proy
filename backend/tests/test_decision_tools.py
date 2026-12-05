@@ -8,6 +8,19 @@ from decision_tools import Environment, Investment, profitability, distance
 BASE = dict(nombre='Escenario base', precio='100000', compra_gastos='3000', reforma='2000', alquiler_mensual='700', gastos_anuales='600', mantenimiento_anual='400', vacancia_meses='1', administracion_pct='5')
 
 
+def test_sync_validation_is_readable_and_does_not_consume_receipt(api):
+    client,_=api
+    command={'uuid':str(uuid4()),'metodo':'POST','ruta':'/api/decisiones/escenarios','datos':{**BASE,'nombre':'   ','precio':0}}
+    r=client.post('/api/servicios/sync',headers=headers(),json=command)
+    assert r.status_code==422
+    errors=r.json()['detail']
+    assert isinstance(errors,list) and any('nombre' in e['msg'] and 'obligatorio' in e['msg'] for e in errors)
+    assert 'input_value' not in r.text and all(set(e)=={'loc','msg','type'} for e in errors)
+    assert client.get('/api/decisiones/escenarios',headers=headers()).json()==[]
+    command['datos']=BASE
+    assert client.post('/api/servicios/sync',headers=headers(),json=command).status_code==200
+
+
 def test_environment_fails_over_without_storing_partial_or_invalid_services(monkeypatch):
     import io, json
     from types import SimpleNamespace

@@ -27,10 +27,16 @@ Future<void> decisionEditor(
   required List<DecisionField> fields,
   required Map<String, dynamic> initial,
   required Future<void> Function(Map<String, dynamic>) save,
+  Future<void> Function()? onConflict,
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute(
-    builder: (_) =>
-        _Editor(title: title, fields: fields, initial: initial, save: save),
+    builder: (_) => _Editor(
+      title: title,
+      fields: fields,
+      initial: initial,
+      save: save,
+      onConflict: onConflict,
+    ),
   ),
 );
 
@@ -40,19 +46,23 @@ class _Editor extends StatefulWidget {
     required this.fields,
     required this.initial,
     required this.save,
+    this.onConflict,
   });
   final String title;
   final List<DecisionField> fields;
   final Map<String, dynamic> initial;
   final Future<void> Function(Map<String, dynamic>) save;
+  final Future<void> Function()? onConflict;
   @override
   State<_Editor> createState() => _EditorState();
 }
 
 class _EditorState extends State<_Editor> {
   final form = GlobalKey<FormState>();
+  final scroll = ScrollController();
   late final Map<String, TextEditingController> controllers;
   bool busy = false;
+  bool conflict = false;
   String? error;
   @override
   void initState() {
@@ -67,6 +77,7 @@ class _EditorState extends State<_Editor> {
 
   @override
   void dispose() {
+    scroll.dispose();
     for (final c in controllers.values) {
       c.dispose();
     }
@@ -90,6 +101,8 @@ class _EditorState extends State<_Editor> {
         return 'Usa como máximo dos decimales.';
     } else if (v.length < f.minLength) {
       return 'Ingresa al menos ${f.minLength} caracteres.';
+    } else if (v.length > f.maxLength) {
+      return 'Usa como máximo ${f.maxLength} caracteres.';
     }
     return null;
   }
@@ -102,6 +115,7 @@ class _EditorState extends State<_Editor> {
         key: form,
         autovalidateMode: AutovalidateMode.onUserInteraction,
         child: ListView(
+          controller: scroll,
           padding: const EdgeInsets.all(18),
           children: [
             if (error != null)
@@ -137,6 +151,7 @@ class _EditorState extends State<_Editor> {
                             : (v) => controllers[f.keyName]!.text = v ?? '',
                       )
                     : TextFormField(
+                        key: ValueKey('decision-field-${f.keyName}'),
                         controller: controllers[f.keyName],
                         enabled: !busy,
                         decoration: InputDecoration(labelText: f.label),
@@ -151,10 +166,18 @@ class _EditorState extends State<_Editor> {
                       ),
               ),
             FilledButton(
-              onPressed: busy
+              onPressed: busy || conflict
                   ? null
                   : () async {
-                      if (!form.currentState!.validate()) return;
+                      if (!form.currentState!.validate()) {
+                        if (scroll.hasClients)
+                          scroll.animateTo(
+                            0,
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOut,
+                          );
+                        return;
+                      }
                       setState(() => busy = true);
                       try {
                         await widget.save({
@@ -169,15 +192,28 @@ class _EditorState extends State<_Editor> {
                         });
                         if (context.mounted) Navigator.of(context).pop();
                       } catch (e) {
+                        if (e is SyncConflict) await widget.onConflict?.call();
                         if (mounted)
                           setState(() {
                             error = apiError(e);
+                            conflict = e is SyncConflict;
                             busy = false;
                           });
+                        if (mounted && scroll.hasClients)
+                          scroll.animateTo(
+                            0,
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOut,
+                          );
                       }
                     },
               child: Text(busy ? 'Guardando…' : 'Guardar'),
             ),
+            if (conflict)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Volver a los datos actualizados'),
+              ),
           ],
         ),
       ),

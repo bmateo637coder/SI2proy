@@ -30,6 +30,66 @@ class _DecisionState extends State<DecisionToolsScreen> {
       };
   List<Map<String, dynamic>> scenarios = [], requests = [], offers = [];
   final selected = <int>{};
+  String operation = 'Venta';
+  final comparisonResultKey = GlobalKey();
+  final pageScroll = ScrollController();
+  void revealError() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && pageScroll.hasClients)
+        pageScroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+    });
+  }
+
+  List<Map<String, dynamic>> get comparable => properties
+      .where(
+        (p) =>
+            p['operacion'] == operation &&
+            p['estado'] == 'Disponible' &&
+            decisionNormalize(
+              '${p['titulo']} ${p['inmobiliaria']} ${p['zona']}',
+            ).contains(decisionNormalize(query.text)),
+      )
+      .toList();
+  bool get hasLocation {
+    final p = properties.where((p) => p['id'] == envId).firstOrNull;
+    final lat = number(p?['latitud']), lon = number(p?['longitud']);
+    return lat != null &&
+        lon != null &&
+        lat.isFinite &&
+        lon.isFinite &&
+        lat.abs() <= 85 &&
+        lon.abs() <= 180;
+  }
+
+  String scenarioName(String value) => value.characters.take(120).toString();
+  void compare() {
+    try {
+      final r = compareProperties(
+        properties.where((p) => selected.contains(p['id'])).toList(),
+        priorities,
+      );
+      setState(() {
+        comparison = r;
+        error = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = comparisonResultKey.currentContext;
+        if (mounted && c != null)
+          Scrollable.ensureVisible(
+            c,
+            duration: const Duration(milliseconds: 250),
+          );
+      });
+    } catch (e) {
+      setState(() => error = apiError(e));
+      revealError();
+    }
+  }
+
   final zone = TextEditingController(), query = TextEditingController();
   int? envId;
   bool busy = false;
@@ -65,6 +125,7 @@ class _DecisionState extends State<DecisionToolsScreen> {
 
   @override
   void dispose() {
+    pageScroll.dispose();
     zone.dispose();
     query.dispose();
     super.dispose();
@@ -82,7 +143,16 @@ class _DecisionState extends State<DecisionToolsScreen> {
       if (!mounted) return;
       data = d;
       pref = Map<String, dynamic>.from(d['preferencias']);
-      envId ??= properties.where((p)=>(d['entornos'] as Map?)?.containsKey('${p['id']}')==true).firstOrNull?['id'] as int? ?? properties.firstOrNull?['id'] as int?;
+      envId ??=
+          properties
+                  .where(
+                    (p) =>
+                        (d['entornos'] as Map?)?.containsKey('${p['id']}') ==
+                        true,
+                  )
+                  .firstOrNull?['id']
+              as int? ??
+          properties.firstOrNull?['id'] as int?;
       if (widget.tool == 'rentabilidad')
         scenarios = maps(await service.get('/api/decisiones/escenarios'));
       if (widget.tool == 'bolsa') {
@@ -110,7 +180,9 @@ class _DecisionState extends State<DecisionToolsScreen> {
           : 'Cambio guardado.';
       await load();
     } catch (e) {
+      if (e is SyncConflict && mounted) await load();
       if (mounted) setState(() => error = apiError(e));
+      revealError();
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -131,10 +203,14 @@ class _DecisionState extends State<DecisionToolsScreen> {
   );
   Widget text(String s) =>
       Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(s));
-  Widget button(String title, VoidCallback fn) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: OutlinedButton(onPressed: busy ? null : fn, child: Text(title)),
-  );
+  Widget button(String title, VoidCallback fn, {bool enabled = true}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: OutlinedButton(
+          onPressed: busy || !enabled ? null : fn,
+          child: Text(title),
+        ),
+      );
   Widget weight(String key, Map target, {String? label}) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -161,23 +237,42 @@ class _DecisionState extends State<DecisionToolsScreen> {
     initialValue: properties.any((p) => p['id'] == value) ? value : null,
     isExpanded: true,
     decoration: InputDecoration(labelText: label),
-    items: properties
-        .map(
-          (p) => DropdownMenuItem<int>(
-            value: p['id'] as int,
-            child: Text(
-              '${p['titulo']} · ${p['inmobiliaria']}',
-              overflow: TextOverflow.ellipsis,
+    items: [
+      if (label.contains('opcional'))
+        const DropdownMenuItem<int>(value: null, child: Text('Sin asociar')),
+      ...properties
+          .map(
+            (p) => DropdownMenuItem<int>(
+              value: p['id'] as int,
+              child: Text(
+                '${p['titulo']} · ${p['inmobiliaria']}',
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-        )
-        .toList(),
+          )
+          .toList(),
+    ],
     onChanged: onChange,
   );
   List<Widget> compareWidgets() => [
     text(
       'Selecciona de 2 a 4 inmuebles de la misma operación. El asistente multicriterio explica el ajuste a tus prioridades y funciona sin conexión.',
     ),
+    DropdownButtonFormField<String>(
+      initialValue: operation,
+      decoration: const InputDecoration(labelText: 'Operación para comparar'),
+      items: [
+        for (final op in ['Venta', 'Alquiler', 'Anticretico'])
+          DropdownMenuItem(value: op, child: Text(op)),
+      ],
+      onChanged: (v) => setState(() {
+        operation = v ?? 'Venta';
+        selected.clear();
+        comparison = null;
+        error = null;
+      }),
+    ),
+    text('Solo inmuebles disponibles. Seleccionados: ${selected.length} de 4.'),
     TextField(
       controller: query,
       decoration: const InputDecoration(
@@ -186,30 +281,40 @@ class _DecisionState extends State<DecisionToolsScreen> {
       ),
       onChanged: (_) => setState(() {}),
     ),
-    for (final p in properties.where(
-      (p) =>
-          decisionNormalize('${p['titulo']} ${p['inmobiliaria']} ${p['zona']}')
-              .contains(decisionNormalize(query.text)),
-    ))
-      CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text('${p['titulo']}'),
-        subtitle: Text(
-          '${p['inmobiliaria']} · ${p['operacion']} · ${p['precio']} USD\n${p['superficie'] ?? 'Sin superficie'} m² · ${p['zona']}',
-        ),
-        value: selected.contains(p['id']),
-        onChanged: (_) => setState(() {
-          error = null;
-          if (selected.contains(p['id'])) {
-            selected.remove(p['id']);
-          } else if (selected.length < 4) {
-            selected.add(p['id'] as int);
-          } else {
-            error = 'Puedes comparar hasta cuatro inmuebles.';
-          }
-          comparison = null;
-        }),
+    if (comparable.isEmpty)
+      text(
+        'No hay inmuebles disponibles con estos filtros. Cambia la operación o la búsqueda.',
       ),
+    SizedBox(
+      height: comparable.length <= 2 ? comparable.length * 110.0 : 320,
+      child: ListView(
+        primary: false,
+        children: [
+          for (final p in comparable)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('${p['titulo']}'),
+              subtitle: Text(
+                '${p['inmobiliaria']} · ${p['operacion']} · ${p['precio']} USD\n${p['superficie'] ?? 'Sin superficie'} m² · ${p['zona']}',
+              ),
+              value: selected.contains(p['id']),
+              onChanged: !selected.contains(p['id']) && selected.length >= 4
+                  ? null
+                  : (_) => setState(() {
+                      error = null;
+                      if (selected.contains(p['id'])) {
+                        selected.remove(p['id']);
+                      } else if (selected.length < 4) {
+                        selected.add(p['id'] as int);
+                      } else {
+                        error = 'Puedes comparar hasta cuatro inmuebles.';
+                      }
+                      comparison = null;
+                    }),
+            ),
+        ],
+      ),
+    ),
     card('Tus prioridades', [
       for (final k in ['precio', 'superficie', 'ubicacion', 'caracteristicas'])
         weight(k, priorities),
@@ -244,27 +349,16 @@ class _DecisionState extends State<DecisionToolsScreen> {
           }),
         ),
     ]),
-    button('Comparar ${selected.length} inmuebles', () {
-      try {
-        final r = compareProperties(
-          properties.where((p) => selected.contains(p['id'])).toList(),
-          priorities,
-        );
-        setState(() {
-          comparison = r;
-          error = null;
-        });
-      } catch (e) {
-        setState(() => error = apiError(e));
-      }
-    }),
     if (comparison != null) ...[
-      card('Recomendación del asistente', [
-        text('${comparison!['explicacion']}'),
-        text(
-          'Precio relativo menor, superficie relativa mayor, coincidencia de zona y características solicitadas. Los datos ausentes no reciben puntos.',
-        ),
-      ]),
+      KeyedSubtree(
+        key: comparisonResultKey,
+        child: card('Recomendación del asistente', [
+          text('${comparison!['explicacion']}'),
+          text(
+            'Precio relativo menor, superficie relativa mayor, coincidencia de zona y características solicitadas. Los datos ausentes no reciben puntos.',
+          ),
+        ]),
+      ),
       for (final p in comparison!['resultados'] as List)
         card('${p['titulo']} · ${p['puntaje']}/100', [
           LinearProgressIndicator(
@@ -332,6 +426,7 @@ class _DecisionState extends State<DecisionToolsScreen> {
     title: saved == null ? 'Configurar simulación' : 'Editar escenario',
     fields: investmentFields,
     initial: saved ?? investment,
+    onConflict: load,
     save: (values) async {
       final b = {
         ...values,
@@ -380,12 +475,16 @@ class _DecisionState extends State<DecisionToolsScreen> {
       'Inmueble de referencia (opcional)',
       investment['id_propiedad'] as int?,
       (id) {
+        if (id == null) {
+          setState(() => investment['id_propiedad'] = null);
+          return;
+        }
         final p = properties.firstWhere((p) => p['id'] == id);
         setState(() {
           investment['id_propiedad'] = id;
           if (p['operacion'] == 'Venta') {
             investment['precio'] = p['precio'];
-            investment['nombre'] = 'Inversión: ${p['titulo']}';
+            investment['nombre'] = scenarioName('Inversión: ${p['titulo']}');
           } else {
             notice =
                 'Ingresa el precio de compra; el precio publicado es de ${p['operacion']}.';
@@ -403,7 +502,9 @@ class _DecisionState extends State<DecisionToolsScreen> {
     button(
       'Guardar escenario',
       () => change(
-        () => service.mutate('POST', '/api/decisiones/escenarios', investment),
+        () => service.mutate('POST', '/api/decisiones/escenarios', {
+          for (final k in investmentDefaults().keys) k: investment[k],
+        }),
       ),
     ),
     Text(
@@ -456,7 +557,8 @@ class _DecisionState extends State<DecisionToolsScreen> {
           () => setState(
             () => investment = {
               for (final k in investmentDefaults().keys) k: s[k],
-              'nombre': '${s['nombre']} · variante',
+              'nombre':
+                  '${scenarioName('${s['nombre']}'.characters.take(109).toString())} · variante',
             },
           ),
         ),
@@ -503,7 +605,15 @@ class _DecisionState extends State<DecisionToolsScreen> {
     final near = nearbyServices(environment, pref);
     return [
       propertyPicker('Inmueble', envId, (v) => setState(() => envId = v)),
-      button('Consultar servicios en OpenStreetMap', refreshEnvironment),
+      button(
+        'Consultar servicios en OpenStreetMap',
+        refreshEnvironment,
+        enabled: hasLocation,
+      ),
+      if (!hasLocation)
+        text(
+          'Este inmueble no tiene una ubicación registrada. Elige uno con coordenadas o completa su ubicación en la ficha para consultar servicios cercanos.',
+        ),
       card('Tus prioridades · 0 a 10', [
         for (final k in categories) weight(k, pref),
         Text('Radio: ${pref['radio_m']} metros'),
@@ -631,11 +741,23 @@ class _DecisionState extends State<DecisionToolsScreen> {
           decisionNormalize('${p['zona']} ${p['direccion']}')
               .contains(decisionNormalize('${r['zona']}')));
   Future<void> propose(Map r) async {
-    final candidates = properties.where((p) => matches(p, r)).toList();
+    final candidates = properties
+        .where(
+          (p) =>
+              matches(p, r) &&
+              !offers.any(
+                (o) =>
+                    o['id_solicitud'] == r['id'] &&
+                    o['id_propiedad'] == p['id'] &&
+                    ['Propuesta', 'Aceptada', 'Acordada'].contains(o['estado']),
+              ),
+        )
+        .toList();
     if (candidates.isEmpty) {
       setState(
-        () => error = 'Esta inmobiliaria no tiene inmuebles disponibles que cumplan estos criterios.',
+        () => error = 'No quedan inmuebles para ofrecer: deben cumplir los criterios de búsqueda y no tener ya una propuesta activa para esta solicitud.',
       );
+      revealError();
       return;
     }
     await decisionEditor(
@@ -791,6 +913,19 @@ class _DecisionState extends State<DecisionToolsScreen> {
   Widget build(BuildContext context) {
     final offline = context.watch<Sprint4Service>().offline;
     return Scaffold(
+      bottomNavigationBar: widget.tool == 'comparar'
+          ? SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: FilledButton(
+                  onPressed: busy || data == null || selected.length < 2
+                      ? null
+                      : compare,
+                  child: Text('Comparar ${selected.length} inmuebles'),
+                ),
+              ),
+            )
+          : null,
       appBar: AppBar(
         title: Text(titles[widget.tool] ?? ''),
         actions: [
@@ -803,6 +938,7 @@ class _DecisionState extends State<DecisionToolsScreen> {
       ),
       body: SafeArea(
         child: ListView(
+          controller: pageScroll,
           padding: const EdgeInsets.all(16),
           children: [
             const CompanyScope(),

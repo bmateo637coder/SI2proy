@@ -12,6 +12,12 @@ class MobileServer implements HttpClientAdapter {
   final replicaReceipts = <String, Map<String, dynamic>>{};
   final replicaContracts = <Map<String, dynamic>>[];
   final replicaReports = <Map<String, dynamic>>[];
+  final decisionScenarios = <Map<String, dynamic>>[];
+  final decisionRequests = <Map<String, dynamic>>[];
+  final decisionOffers = <Map<String, dynamic>>[];
+  final decisionPreferences = <String, Map<String, dynamic>>{};
+  final decisionReceipts = <String, Map<String, dynamic>>{};
+  int decisionId = 1000;
   Map<String, dynamic> replicaBundle() => {
     'ci_usuario': profile['ci'],
     'id_tenant': null,
@@ -101,6 +107,100 @@ class MobileServer implements HttpClientAdapter {
     final data = options.data is String
         ? jsonDecode(options.data)
         : options.data;
+    final decisionScope = all ? 'all' : '$tenant';
+    if (options.path == '/api/servicios/sync' &&
+        data is Map &&
+        RegExp(r'^/api/(decisiones/|bolsa/)').hasMatch('${data['ruta']}')) {
+      final uuid = '${data['uuid']}';
+      if (decisionReceipts.containsKey(uuid))
+        return json(decisionReceipts[uuid]!);
+      final route = '${data['ruta']}', method = '${data['metodo']}';
+      final values = Map<String, dynamic>.from(data['datos'] as Map);
+      Map<String, dynamic> result;
+      if (route == '/api/decisiones/escenarios' && method == 'POST') {
+        result = {...values, 'id': decisionId++, 'version': 1};
+        decisionScenarios.add({...result, 'scope': decisionScope});
+      } else if (route.startsWith('/api/decisiones/escenarios/')) {
+        final id = int.parse(route.split('/').last);
+        final item = decisionScenarios.firstWhere(
+          (r) => r['id'] == id && r['scope'] == decisionScope,
+        );
+        if ((data['version'] ?? values['version']) != item['version'])
+          return ResponseBody.fromString(
+            jsonEncode({
+              'detail': {'mensaje': 'El escenario cambió.', 'servidor': item},
+            }),
+            409,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        if (method == 'DELETE') {
+          decisionScenarios.remove(item);
+          result = {'id': id, 'eliminado': true};
+        } else {
+          item.addAll({...values, 'version': (item['version'] as int) + 1});
+          result = {...item}..remove('scope');
+        }
+      } else if (route == '/api/decisiones/preferencias') {
+        final previous = decisionPreferences[decisionScope];
+        result = {
+          ...values,
+          'version': ((previous?['version'] ?? 0) as int) + 1,
+        };
+        decisionPreferences[decisionScope] = result;
+      } else if (route == '/api/bolsa/solicitudes') {
+        result = {
+          ...values,
+          'id': decisionId++,
+          'id_tenant': tenant,
+          'inmobiliaria': tenant == 1 ? 'Raíces' : 'Horizonte',
+          'version': 1,
+          'estado': 'Abierta',
+          'historial': [],
+        };
+        decisionRequests.add(result);
+      } else if (route.startsWith('/api/bolsa/solicitudes/')) {
+        final item = decisionRequests.firstWhere(
+          (r) => r['id'] == int.parse(route.split('/').last),
+        );
+        item.addAll({
+          'estado': 'Cerrada',
+          'version': (item['version'] as int) + 1,
+        });
+        result = item;
+      } else if (route == '/api/bolsa/propuestas') {
+        result = {
+          ...values,
+          'id': decisionId++,
+          'id_tenant': tenant,
+          'solicitante_tenant': decisionRequests.firstWhere(
+            (r) => r['id'] == values['id_solicitud'],
+          )['id_tenant'],
+          'inmobiliaria': tenant == 1 ? 'Raíces' : 'Horizonte',
+          'inmueble': property(tenant),
+          'version': 1,
+          'estado': 'Propuesta',
+          'historial': [],
+        };
+        decisionOffers.add(result);
+      } else {
+        final item = decisionOffers.firstWhere(
+          (r) => r['id'] == int.parse(route.split('/').last),
+        );
+        item.addAll({
+          'estado': values['accion'] == 'aceptar'
+              ? 'Aceptada'
+              : values['accion'] == 'confirmar'
+              ? 'Acordada'
+              : 'Rechazada',
+          'version': (item['version'] as int) + 1,
+        });
+        result = item;
+      }
+      decisionReceipts[uuid] = Map<String, dynamic>.from(result);
+      return json(result);
+    }
     if (options.path == '/api/decisiones/datos')
       return json({
         'propiedades': [
@@ -117,14 +217,16 @@ class MobileServer implements HttpClientAdapter {
               'caracteristicas': [],
             },
         ],
-        'preferencias': {
-          'hospitales': 3,
-          'universidades': 3,
-          'transporte': 3,
-          'supermercados': 3,
-          'radio_m': 2000,
-          'version': 0,
-        },
+        'preferencias':
+            decisionPreferences[decisionScope] ??
+            {
+              'hospitales': 3,
+              'universidades': 3,
+              'transporte': 3,
+              'supermercados': 3,
+              'radio_m': 2000,
+              'version': 0,
+            },
         'entornos': {
           '1': {
             'servicios': [
@@ -147,7 +249,18 @@ class MobileServer implements HttpClientAdapter {
       '/api/bolsa/solicitudes',
       '/api/bolsa/propuestas',
     ].contains(options.path))
-      return json([]);
+      return json(
+        options.path.endsWith('escenarios')
+            ? [
+                for (final item in decisionScenarios.where(
+                  (r) => r['scope'] == decisionScope,
+                ))
+                  ({...item}..remove('scope')),
+              ]
+            : options.path.endsWith('solicitudes')
+            ? decisionRequests
+            : decisionOffers,
+      );
     if (options.path.startsWith('/api/offline/reservas/') &&
         options.path.endsWith('/cancelar'))
       return json({

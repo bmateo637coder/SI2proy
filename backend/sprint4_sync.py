@@ -48,7 +48,20 @@ class VersionOnly(BaseModel):
 
 def checked(model, data):
     try: return model.model_validate(data)
-    except ValidationError as e: raise HTTPException(422, str(e)) from None
+    except ValidationError as e:
+        messages=[]
+        for item in e.errors():
+            field=' · '.join(str(k).replace('_',' ') for k in item['loc'])
+            kind=item['type'];ctx=item.get('ctx',{})
+            text=('Este campo es obligatorio; no puede quedar vacío.' if kind=='missing' or kind=='string_too_short' and not str(item.get('input','')).strip()
+                else f"Ingresa al menos {ctx.get('min_length',1)} caracteres." if kind=='string_too_short'
+                else 'Usa como máximo dos decimales.' if kind=='decimal_max_places'
+                else 'Ingresa un número entero válido.' if kind in ('int_from_float','int_parsing')
+                else 'Ingresa un número válido.' if kind in ('decimal_parsing','float_parsing','finite_number')
+                else 'El valor está fuera del rango permitido.' if kind in ('greater_than','greater_than_equal','less_than','less_than_equal')
+                else 'Revisa este campo y las opciones permitidas.')
+            messages.append({'loc':list(item['loc']),'msg':f'{field}: {text}','type':kind})
+        raise HTTPException(422,messages) from None
 
 
 @router.post('/sync')

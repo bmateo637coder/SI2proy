@@ -4,6 +4,7 @@ import { catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 import { ApiFeedback } from './api-feedback.service';
+import { LOCAL_FEEDBACK } from './api';
 
 export const apiInterceptor: HttpInterceptorFn = (request, next) => {
   if (!request.url.startsWith(environment.apiUrl + '/')) return next(request);
@@ -29,7 +30,7 @@ export const apiInterceptor: HttpInterceptorFn = (request, next) => {
   return next(request).pipe(catchError(error => {
     if (!request.url.endsWith('/login')) {
       if (error.status === 401) auth.logout('expired');
-      else {
+      else if (!request.context.get(LOCAL_FEEDBACK)) {
         const detail = error.error?.detail;
         feedback.error.set(typeof detail === 'string' ? detail : error.status === 0
           ? 'No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentar.'

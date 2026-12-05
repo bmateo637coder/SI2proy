@@ -1,5 +1,27 @@
 import {test,expect} from '@playwright/test';
 const properties=[{id:1,id_tenant:1,titulo:'Casa centro',inmobiliaria:'Raíces',precio:100000,operacion:'Venta',estado:'Disponible',superficie:100,zona:'Centro',direccion:'Centro',habitaciones:2,garaje:true,amueblado:false,caracteristicas:[]},{id:2,id_tenant:1,titulo:'Casa amplia',inmobiliaria:'Raíces',precio:200000,operacion:'Venta',estado:'Disponible',superficie:200,zona:'Norte',direccion:'Norte',habitaciones:3,garaje:false,amueblado:true,caracteristicas:[]}];
+
+test('guides comparison by operation and prevents querying a missing location',async({page})=>{
+ const rows=[...properties,{...properties[0],id:3,titulo:'Alquiler ubicado',operacion:'Alquiler',latitud:-17.78,longitud:-63.18},{...properties[0],id:4,titulo:'Casa vendida',estado:'Vendida'}];let providerCalls=0;
+ await page.route('**/raices-backend-n1yy.onrender.com/**',route=>{const p=new URL(route.request().url()).pathname;if(p.includes('/entorno/'))providerCalls++;return route.fulfill({json:p==='/api/decisiones/datos'?{propiedades:rows,entornos:{},preferencias:{hospitales:3,universidades:3,transporte:3,supermercados:3,radio_m:2000,version:0}}:[]});});
+ await page.goto('/dashboard/comparar');await expect(page.getByRole('button',{name:'Comparar 0 inmuebles',exact:true})).toBeDisabled();await expect(page.getByRole('checkbox',{name:/^Comparar /})).toHaveCount(2);
+ await page.getByRole('checkbox',{name:'Comparar Casa centro',exact:true}).check();await page.getByRole('checkbox',{name:'Comparar Casa amplia',exact:true}).check();await expect(page.getByRole('button',{name:'Comparar 2 inmuebles',exact:true})).toBeEnabled();
+ await page.getByLabel('Operación para comparar',{exact:true}).selectOption('Alquiler');await expect(page.getByRole('checkbox',{name:/^Comparar /})).toHaveCount(1);await expect(page.getByRole('button',{name:'Comparar 0 inmuebles',exact:true})).toBeDisabled();
+ await page.getByRole('link',{name:'Entorno',exact:true}).click();await page.getByLabel('Inmueble',{exact:true}).selectOption({label:'Casa centro · Raíces'});await expect(page.getByRole('button',{name:'Consultar servicios en OpenStreetMap'})).toBeDisabled();await expect(page.getByText(/todavía no tiene una ubicación registrada/)).toBeVisible();expect(providerCalls).toBe(0);
+});
+
+test('proposing scrolls to the form and excludes active duplicate properties',async({page})=>{
+ const request={id:9,id_tenant:2,inmobiliaria:'Horizonte',titulo:'Buscar casa familiar',descripcion:'Casa con espacio familiar.',operacion:'Venta',presupuesto:999999,zona:'',habitaciones:0,estado:'Abierta',version:1};
+ const offer={id:3,id_solicitud:9,id_propiedad:1,id_tenant:1,solicitante_tenant:2,inmobiliaria:'Raíces',inmueble:properties[0],estado:'Propuesta',mensaje:'Oferta existente',comision_total_pct:3,reparto_solicitante_pct:50,version:1,historial:[]};
+ await page.route('**/raices-backend-n1yy.onrender.com/**',route=>{const p=new URL(route.request().url()).pathname;return route.fulfill({json:p==='/api/decisiones/datos'?{propiedades:properties,entornos:{},preferencias:{version:0}}:p==='/api/bolsa/solicitudes'?[request]:p==='/api/bolsa/propuestas'?[offer]:[]});});
+ await page.goto('/dashboard/bolsa');await page.getByRole('button',{name:'Ofrecer un inmueble'}).click();const field=page.getByLabel('Inmueble que cumple la solicitud');await expect(field).toBeInViewport();await expect(field.locator('option')).toHaveCount(2);await expect(field).toContainText('Casa amplia');await expect(field).not.toContainText('Casa centro');
+});
+
+test('version conflicts show their reason once and refresh the data',async({page})=>{
+ const scenario={id:1,version:1,nombre:'Escenario existente',id_propiedad:null,precio:100000,compra_gastos:3000,reforma:2000,alquiler_mensual:700,gastos_anuales:600,mantenimiento_anual:400,vacancia_meses:1,administracion_pct:5};let rejected=false;
+ await page.route('**/raices-backend-n1yy.onrender.com/**',route=>{const p=new URL(route.request().url()).pathname;if(p==='/api/servicios/sync'){rejected=true;return route.fulfill({status:409,json:{detail:{mensaje:'El escenario cambió en otro equipo.',servidor:{...scenario,version:2}}}});}return route.fulfill({json:p==='/api/decisiones/datos'?{propiedades:properties,entornos:{},preferencias:{version:0}}:p==='/api/decisiones/escenarios'?[{...scenario,version:rejected?2:1}]:[]});});
+ await page.goto('/dashboard/rentabilidad');await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByRole('button',{name:'Actualizar escenario',exact:true}).click();await expect(page.getByRole('alert')).toHaveText('El escenario cambió en otro equipo.');await expect(page.locator('.api-error')).toHaveCount(0);await expect(page.getByRole('button',{name:'Guardar escenario',exact:true})).toBeVisible();
+});
 test.beforeEach(async({page})=>{await page.addInitScript(()=>{const u={ci:'decision-test',id_rol:1,id_tenant:null,nombre:'SaaS',permisos:['UI:MENU_PROPIEDADES']};for(const[k,v]of Object.entries({user:JSON.stringify(u),permissions:JSON.stringify(u.permisos),token:'test',user_role:'1',selected_tenant:'1'}))localStorage.setItem(k,v);});});
 test('comparator works on phone with explicit priorities and no overflow',async({page})=>{
  await page.setViewportSize({width:375,height:812});const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));

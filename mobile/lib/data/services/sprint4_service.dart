@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/config/api_constants.dart';
 import '../../presentation/providers/auth_provider.dart';
 import 'replica_store.dart';
+import 'api_error.dart';
 import '../../core/utils/commercial_plan.dart';
 
 class Sprint4Service extends ChangeNotifier {
@@ -195,10 +196,16 @@ class Sprint4Service extends ChangeNotifier {
       whereArgs: [uuid],
     );
     final row = rows.first;
-    if (row['state'] == 'conflicto')
-      throw StateError(
-        'El cambio requiere revisión en Sincronización de servicios.',
+    if (row['state'] == 'conflicto') {
+      final saved = jsonDecode(row['error'] as String);
+      final message =
+          apiDetail(saved) ??
+          'El cambio requiere revisión en Sincronización de servicios.';
+      if (saved is Map && saved['status'] == 422) throw StateError(message);
+      throw SyncConflict(
+        '$message\nRevisa la propuesta en Sincronización de servicios.',
       );
+    }
     if (row['state'] == 'confirmado')
       return Map<String, dynamic>.from(jsonDecode(row['result'] as String));
     message = 'Cambio guardado en el teléfono; pendiente de sincronización.';
@@ -287,7 +294,15 @@ class Sprint4Service extends ChangeNotifier {
           }
           await db.update(
             's4_queue',
-            {'state': 'conflicto', 'error': jsonEncode(e.response!.data)},
+            {
+              'state': 'conflicto',
+              'error': jsonEncode({
+                'status': e.response!.statusCode,
+                ...e.response!.data is Map
+                    ? Map<String, dynamic>.from(e.response!.data)
+                    : {'detail': e.response!.data},
+              }),
+            },
             where: 'uuid=?',
             whereArgs: [row['uuid']],
           );

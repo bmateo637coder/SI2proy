@@ -2,8 +2,68 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inmobiliaria_mobile/core/utils/decision_math.dart';
 import 'package:inmobiliaria_mobile/presentation/widgets/decision_editor.dart';
+import 'package:inmobiliaria_mobile/data/services/api_error.dart';
 
 void main() {
+  test('Los mensajes de validación y conflicto conservan su explicación', () {
+    expect(
+      apiDetail({
+        'detail': [
+          {'msg': 'nombre: Este campo es obligatorio.'},
+        ],
+      }),
+      'nombre: Este campo es obligatorio.',
+    );
+    expect(
+      apiDetail({
+        'detail': {
+          'mensaje': 'El escenario cambió en otro equipo.',
+          'servidor': {'version': 2},
+        },
+      }),
+      'El escenario cambió en otro equipo.',
+    );
+  });
+  testWidgets(
+    'Un conflicto actualiza los datos y evita repetir una edición obsoleta',
+    (tester) async {
+      bool refreshed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => decisionEditor(
+                  context,
+                  title: 'Editar',
+                  fields: const [DecisionField('nombre', 'Nombre')],
+                  initial: const {'nombre': 'Escenario'},
+                  save: (_) async {
+                    throw SyncConflict('El escenario cambió en otro equipo.');
+                  },
+                  onConflict: () async {
+                    refreshed = true;
+                  },
+                ),
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Guardar'));
+      await tester.pumpAndSettle();
+      expect(refreshed, isTrue);
+      expect(find.text('El escenario cambió en otro equipo.'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      expect(find.text('Volver a los datos actualizados'), findsOneWidget);
+    },
+  );
   test(
     'Rentabilidad contempla gastos, vacancia y ausencia de recuperación',
     () {

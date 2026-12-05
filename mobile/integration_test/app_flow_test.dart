@@ -149,6 +149,30 @@ void main() {
       await tester.tap(find.text('Rentabilidad de inversión'));
       await tester.pumpAndSettle();
       expect(find.textContaining('6315'), findsWidgets);
+      await tester.tap(find.text('Configurar simulación'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('decision-field-nombre')),
+        'Escenario Android',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Guardar'),
+        200,
+        scrollable: vertical.last,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Guardar escenario'),
+        180,
+        scrollable: vertical.first,
+      );
+      await tester.tap(find.text('Guardar escenario'));
+      await tester.pumpAndSettle();
+      expect(server.decisionScenarios.single['nombre'], 'Escenario Android');
+      expect(tester.takeException(), isNull);
       await tester.pageBack();
       await tester.pumpAndSettle();
       await searchWorkspace('entorno');
@@ -162,6 +186,14 @@ void main() {
         scrollable: vertical.first,
       );
       expect(find.text('Hospital de prueba'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Guardar mis preferencias'),
+        -180,
+        scrollable: vertical.first,
+      );
+      await tester.tap(find.text('Guardar mis preferencias'));
+      await tester.pumpAndSettle();
+      expect(server.decisionPreferences['all']?['version'], 1);
       expect(tester.takeException(), isNull);
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -171,6 +203,32 @@ void main() {
       await tester.tap(find.text('Bolsa entre inmobiliarias'));
       await tester.pumpAndSettle();
       expect(find.text('Todavía no hay solicitudes.'), findsOneWidget);
+      await auth.selectTenant(1);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Publicar solicitud'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('decision-field-titulo')),
+        'Solicitud Android',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('decision-field-descripcion')),
+        'Buscamos una casa familiar para colaborar entre agencias.',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Guardar'),
+        200,
+        scrollable: vertical.last,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
+      await tester.pumpAndSettle();
+      expect(server.decisionRequests.single['titulo'], 'Solicitud Android');
+      expect(server.decisionRequests.single['id_tenant'], 1);
+      expect(tester.takeException(), isNull);
+      await auth.selectTenant(0);
+      await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
       await searchWorkspace('multimoneda');

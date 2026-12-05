@@ -92,7 +92,7 @@ export class Sprint4Offline {
   if(/^\/api\/mantenimiento\/\d+$/.test(path)&&req.method==='PUT'){const base=await this.getCache(account+'|'+req.url);if(base?.version)command.version=base.version;}
   const row:Pending={uuid,identity:owner,account,scope,command,local,state:'pendiente'};
   await this.operation('queue','readwrite',s=>s.put(row));await this.send(row);await this.counts();
-  if(row.state==='conflicto')throw {status:409,error:{detail:typeof row.error==='string'?row.error:'Hay un conflicto. Revise Sincronización de servicios.'}};
+  if(row.state==='conflicto')throw {status:409,error:{detail:row.error||'El cambio requiere revisión en Sincronización de servicios.'}};
   if(row.state==='confirmado')return new HttpResponse({status:200,body:row.result});
   this.message.set('Cambio guardado en este navegador. Pendiente de sincronización.');
   return new HttpResponse({status:200,body:{...body,id:local,pendiente:true,estado:'Pendiente de sincronizar',categoria:'Pendiente',urgencia:'Pendiente',resumen:body.texto||'Criterios guardados',coincidencias_actuales:0}});
