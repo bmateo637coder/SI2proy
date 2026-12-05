@@ -126,6 +126,15 @@ def inspect_service(service):
     else:
         diagnose_database(rows)
     summary["environmentKeys"] = sorted(row["envVar"]["key"] for row in rows)
+    from cryptography.fernet import Fernet
+    audit_key = values.get('BITACORA_FERNET_KEY','')
+    candidates = list(dict.fromkeys([audit_key, audit_key.strip().strip('"\''), *re.findall(r'[A-Za-z0-9_+/=-]{43}=',audit_key)]))
+    key_formats = []
+    for candidate in candidates:
+        try: Fernet(candidate.encode()); valid=True
+        except (ValueError, TypeError): valid=False
+        key_formats.append({'longitud':len(candidate),'formato_valido':valid})
+    summary['formato_clave_auditoria'] = key_formats
     for row in rows:
         if row["envVar"]["key"] == "PYTHON_VERSION":
             summary["pythonVersion"] = row["envVar"]["value"]
