@@ -1,3 +1,4 @@
+import { RequiredField } from '../../../core/directives/required-field';
 import { Component, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -6,7 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, RouterLink],
+  imports: [RequiredField,ReactiveFormsModule, CommonModule, RouterLink],
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',

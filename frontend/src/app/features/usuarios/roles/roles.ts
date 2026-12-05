@@ -1,3 +1,4 @@
+import { RequiredField } from '../../../core/directives/required-field';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
@@ -6,7 +7,7 @@ import { environment } from '../../../../environments/environment';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [RequiredField,CommonModule, ReactiveFormsModule],
   selector: 'app-roles',
   styleUrl: './roles.css',
   templateUrl: './roles.html',

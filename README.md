@@ -69,7 +69,7 @@ ng build       # producción → dist/
 
 ## Mobile (`mobile/`)
 
-[Descargar APK Android 2.2.0](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-2.2.0-13/Raices-2.2.0.apk) · [Guía de uso móvil](mobile/README.md).
+[Descargar APK Android 3.4.1](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.4.1-43/Raices-3.4.1.apk) · [Guía de uso móvil](mobile/README.md) · [Nuevas herramientas y validación](docs/DECISIONES_COLABORACION.md) · [Validación y despliegue del sprint 4](docs/VALIDACION_SPRINT4.md).
 
 App Flutter con selección de una o todas las inmobiliarias, reportes/IA y operaciones offline. La URL de la API se define en `lib/core/config/api_constants.dart`
 y puede sobrescribirse en build/run:
@@ -82,5 +82,15 @@ flutter build apk --dart-define=API_BASE_URL=https://<backend-publico>/
 ## Despliegue (gratuito)
 
 - **Frontend:** GitHub Pages (rama `gh-pages`).
-- **Backend:** Render (free web service) + PostgreSQL en Neon (tier free).
+- **Backend:** servicio web y PostgreSQL en Render. La base gratuita actual vence el 22 de diciembre de 2026; conservar respaldos y migrar o ampliar el plan antes de esa fecha.
 - **Mobile:** APK publicado como GitHub Release.
+
+La revisión para la presentación final, capturas y pruebas están en [REVISION_FINAL.md](docs/REVISION_FINAL.md). Las pantallas de [predicciones de ventas/demanda y conversión multimoneda](docs/PREDICCIONES_MONEDA.md) están disponibles en web y Android.
+
+## Embudo comercial y workflow inteligente
+
+Web: **Embudo comercial · Kanban** y **Workflow inteligente con IA** en el menú. Android: buscar «Kanban» o «workflow» en **Todo → Centro de trabajo**. Oportunidades con seguimiento, responsables, etapas e historial; planes de tareas clasificados con Gemini o reglas locales identificadas. Ambos módulos permiten consulta y cambios offline con sincronización y revisión de conflictos. [Guía y pruebas](docs/EMBUDO_WORKFLOW.md).
+
+## Comparación, inversión, colaboración y entorno
+
+Web: accesos en el menú principal. Android: buscar «Comparador», «Rentabilidad», «Bolsa» o «Entorno» en **Todo → Centro de trabajo**. Comparación explicada de hasta cuatro propiedades; rentabilidad con gastos, vacancia y escenarios guardados; bolsa de solicitudes con propuestas, doble confirmación y reparto de comisiones; servicios cercanos de OpenStreetMap con preferencias personales. Incluye cálculos locales, copia offline y sincronización con conflictos. [Guía de uso y comprobaciones](docs/DECISIONES_COLABORACION.md).

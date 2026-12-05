@@ -1,10 +1,25 @@
 import 'package:dio/dio.dart';
 
+class SyncConflict extends StateError {
+  SyncConflict(super.message);
+}
+
+String? apiDetail(dynamic value) {
+  if (value is String && value.isNotEmpty) return value;
+  if (value is Map)
+    return apiDetail(value['detail'] ?? value['mensaje'] ?? value['msg']);
+  if (value is List) {
+    final messages = value.map(apiDetail).whereType<String>().take(3).toList();
+    if (messages.isNotEmpty) return messages.join('\n');
+  }
+  return null;
+}
+
 String apiError(Object error) {
   if (error is DioException) {
     final data = error.response?.data;
-    if (data is Map && data['detail'] is String)
-      return data['detail'] as String;
+    final detail = apiDetail(data);
+    if (detail != null) return detail;
     if (error.response?.statusCode == 422)
       return 'Revisa los campos, columnas y filtros ingresados.';
     if (error.response?.statusCode == 401)

@@ -19,6 +19,13 @@ class UsuarioBase(BaseModel):
     telefono: Optional[str] = None
     id_rol: int
 
+    @field_validator('ci', 'nombre', mode='before')
+    @classmethod
+    def required_text(cls, value):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError('Este campo es obligatorio; no puede quedar vacío.')
+        return value.strip()
+
 class UsuarioCreate(UsuarioBase):
     password: str = Field(..., min_length=4)
 
@@ -39,6 +46,12 @@ class UsuarioResponse(UsuarioBase):
 class RolBase(BaseModel):
     nombre: str
     id_tenant: Optional[int] = None
+
+    @field_validator('nombre', mode='before')
+    @classmethod
+    def required_name(cls, value):
+        if not isinstance(value, str) or not value.strip(): raise ValueError('Este campo es obligatorio; no puede quedar vacío.')
+        return value.strip()
 
 class RolCreate(RolBase):
     pass
@@ -73,6 +86,12 @@ class EmpresaBase(BaseModel):
     max_propiedades: int = 10
     estado: Optional[bool] = True
 
+    @field_validator('nombre', mode='before')
+    @classmethod
+    def required_name(cls, value):
+        if not isinstance(value, str) or not value.strip(): raise ValueError('Este campo es obligatorio; no puede quedar vacío.')
+        return value.strip()
+
 class EmpresaCreate(EmpresaBase):
     pass
 
@@ -81,6 +100,12 @@ class EmpresaConAdminCreate(EmpresaBase):
     admin_nombre: str
     admin_correo: EmailStr
     admin_telefono: Optional[str] = None
+
+    @field_validator('admin_ci', 'admin_nombre', mode='before')
+    @classmethod
+    def required_admin(cls, value):
+        if not isinstance(value, str) or not value.strip(): raise ValueError('Este campo es obligatorio; no puede quedar vacío.')
+        return value.strip()
 
 class EmpresaResponse(EmpresaBase):
     id_tenant: int
@@ -107,6 +132,9 @@ class CaracteristicaResponse(BaseModel):
         from_attributes = True
 
 class PropiedadCatalogoResponse(BaseModel):
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+    promocion: Optional[dict] = None
     inmobiliaria: Optional[str] = None
     id_propiedad: int
     id_tenant: int
@@ -132,6 +160,11 @@ class CaracteristicaInput(BaseModel):
 
 
 class PropiedadCreate(BaseModel):
+    @field_validator('titulo', 'direccion', mode='before')
+    @classmethod
+    def required_property(cls, value):
+        if not isinstance(value, str) or not value.strip(): raise ValueError('Este campo es obligatorio; no puede quedar vacío.')
+        return value.strip()
     id_propietario: int
     id_agente: int
     titulo: str
@@ -152,6 +185,7 @@ class PropiedadAdminResponse(BaseModel):
     id_tenant: int
     id_propietario: int
     id_agente: int
+    id_sucursal: Optional[int] = None
     titulo: str
     descripcion: Optional[str] = None
     direccion: str
@@ -171,6 +205,12 @@ class PersonaUpdate(BaseModel):
     nombre: str = Field(min_length=1, max_length=100)
     correo: EmailStr
     telefono: Optional[str] = None
+
+    @field_validator('nombre', mode='before')
+    @classmethod
+    def required_name(cls, value):
+        if not isinstance(value, str) or not value.strip(): raise ValueError('Este campo es obligatorio; no puede quedar vacío.')
+        return value.strip()
 
 class PropietarioResponse(BaseModel):
     inmobiliaria: Optional[str] = None
@@ -249,6 +289,7 @@ class ReporteGuardadoResponse(BaseModel):
 # ============================================================
 
 class ContratoCreate(BaseModel):
+    aplicar_promocion: bool = False
     id_cliente: int
     id_propiedad: int
     tipo_contrato: str  # 'Venta', 'Alquiler', 'Anticretico'

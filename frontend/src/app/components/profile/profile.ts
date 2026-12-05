@@ -1,3 +1,4 @@
+import { RequiredField } from '../../core/directives/required-field';
 import { Component, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -6,7 +7,7 @@ import { environment } from '../../../environments/environment';
 
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule],
+  imports: [RequiredField,ReactiveFormsModule, CommonModule],
   selector: 'app-profile',
   styleUrl: './profile.css',
   templateUrl: './profile.html',

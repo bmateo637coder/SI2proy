@@ -1,3 +1,4 @@
+import { RequiredField } from '../../../core/directives/required-field';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -7,7 +8,7 @@ import { environment } from '../../../../environments/environment';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [RequiredField,CommonModule, ReactiveFormsModule],
   selector: 'app-usuarios',
   templateUrl: './usuarios.html',
 })

@@ -1,3 +1,4 @@
+import { RequiredField } from '../../../core/directives/required-field';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -9,7 +10,7 @@ import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, RouterModule],
+  imports: [RequiredField,CommonModule, ReactiveFormsModule, FormsModule, RouterModule],
   selector: 'app-agentes',
   templateUrl: './agentes.html',
 })
