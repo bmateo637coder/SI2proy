@@ -136,7 +136,10 @@ def inspect_service(service):
         summary["latestDeploy"]["commit"] = latest.get("commit", {}).get("id")
     print(safe(json.dumps(summary, ensure_ascii=False, indent=2)), flush=True)
     try:
-        logs = api('logs?' + urlencode({'ownerId':service['ownerId'], 'resource':service['id'], 'limit':100}))
+        query = {'ownerId':service['ownerId'], 'resource':service['id'], 'limit':100}
+        if recent and latest.get('status') in ('build_failed','update_failed','pre_deploy_failed'):
+            query.update(startTime=latest['createdAt'],endTime=latest['finishedAt'],limit=1000)
+        logs = api('logs?' + urlencode(query))
         messages = [r.get('message','') for r in logs.get('logs',[])]
         # Los logs de Actions son públicos: publicar solo señales operativas, sin datos de solicitudes.
         patterns = {'memoria':r'out of memory|OOM|memory limit', 'base_de_datos':r'OperationalError|connection.*(failed|timed out|refused)|UndefinedColumn|UndefinedTable',
