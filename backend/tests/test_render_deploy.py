@@ -62,6 +62,7 @@ class RenderDeploymentTests(unittest.TestCase):
         with patch.dict(os.environ,{'GITHUB_REF_NAME':'feat/sprint4-integracion-web-movil','GITHUB_SHA':'new-commit'}), patch.object(deploy,'api',side_effect=remote), patch.object(deploy,'urlopen',return_value=response), patch.object(deploy,'audit_session',return_value=(key,lambda *args:[])), patch.object(deploy,'verify_health'), contextlib.redirect_stdout(output):
             deploy.deploy(self.service(),URL)
         self.assertIn(('services/srv-test/env-vars/BITACORA_FERNET_KEY','PUT',{'value':key}),calls)
+        self.assertIn(('services/srv-test/env-vars/RAICES_AUDIT_KEY','PUT',{'value':key}),calls)
         self.assertNotIn(key,output.getvalue())
 
 

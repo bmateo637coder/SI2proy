@@ -258,6 +258,9 @@ def deploy(service, url):
     # Reaplicar el mismo valor verificado fuerza su inclusión en la configuración
     # del siguiente arranque. No se genera ni sustituye la clave de cifrado.
     api(f"services/{service_id}/env-vars/BITACORA_FERNET_KEY", "PUT", {"value":key})
+    # Nombre explícito de la aplicación para evitar que otra configuración de
+    # arranque sustituya el nombre heredado. Es exactamente la misma clave.
+    api(f"services/{service_id}/env-vars/RAICES_AUDIT_KEY", "PUT", {"value":key})
     # Solo se actualiza Python: las credenciales y DATABASE_URL se conservan.
     api(f"services/{service_id}/env-vars/PYTHON_VERSION", "PUT", {"value": "3.12.10"})
     api(f"services/{service_id}", "PATCH", {

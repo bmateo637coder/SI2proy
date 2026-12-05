@@ -15,7 +15,7 @@ class RegistroAuditoria(Base):
     identidad = Column(String(80), nullable=False, unique=True)
     contenido = Column(Text, nullable=False)
 
-_fernet_key = (os.getenv("BITACORA_FERNET_KEY") or '').strip()
+_fernet_key = (os.getenv("RAICES_AUDIT_KEY") or os.getenv("BITACORA_FERNET_KEY") or '').strip()
 if not _fernet_key:
     raise RuntimeError("BITACORA_FERNET_KEY debe estar configurada antes de iniciar la aplicación.")
 
