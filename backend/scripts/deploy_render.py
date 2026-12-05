@@ -160,7 +160,7 @@ def inspect_service(service):
         # Mostrar solo errores de arranque, nunca líneas de solicitudes ni SQL.
         startup = []
         for message in messages:
-            match = re.search(r'\b((?:ValueError|ImportError|ModuleNotFoundError|NameError|TypeError|SyntaxError):[^\n]*)', message)
+            match = re.search(r'\b((?:ValueError|RuntimeError|ImportError|ModuleNotFoundError|NameError|TypeError|SyntaxError):[^\n]*)', message)
             if not match: continue
             detail = match.group(1)
             for value in values.values():
@@ -287,6 +287,7 @@ def deploy(service, url):
                     file.write(f"Backend actualizado: {url}\n\nCommit: `{commit}`\n\nDeploy: `{deploy_id}`\n")
             return
         if status in {"build_failed", "update_failed", "pre_deploy_failed", "canceled", "deactivated"}:
+            inspect_service(service)
             raise SystemExit(f"El despliegue {deploy_id} termino con estado {status}. Revisar los logs de Render.")
         time.sleep(20)
     raise SystemExit(f"Tiempo de espera agotado para {deploy_id}; comprobar Render antes de reintentar.")

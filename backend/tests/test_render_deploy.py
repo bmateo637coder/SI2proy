@@ -47,6 +47,23 @@ class RenderDeploymentTests(unittest.TestCase):
         self.assertNotIn("secret-key", output)
         self.assertNotIn("password", output)
 
+    def test_reapplies_verified_audit_key_without_rotating_or_printing_it(self):
+        from cryptography.fernet import Fernet
+        key=Fernet.generate_key().decode()
+        calls=[]
+        def remote(path,method='GET',body=None):
+            calls.append((path,method,body))
+            if path.endswith('/env-vars?limit=100'):return [{'envVar':{'key':'BITACORA_FERNET_KEY','value':key}}]
+            if method=='POST' and path.endswith('/deploys'):return {'id':'dep-verified'}
+            if path.endswith('/deploys/dep-verified'):return {'status':'live'}
+            return {}
+        output=io.StringIO()
+        response=io.BytesIO(json.dumps({'features':['sprint4']}).encode())
+        with patch.dict(os.environ,{'GITHUB_REF_NAME':'feat/sprint4-integracion-web-movil','GITHUB_SHA':'new-commit'}), patch.object(deploy,'api',side_effect=remote), patch.object(deploy,'urlopen',return_value=response), patch.object(deploy,'audit_session',return_value=(key,lambda *args:[])), patch.object(deploy,'verify_health'), contextlib.redirect_stdout(output):
+            deploy.deploy(self.service(),URL)
+        self.assertIn(('services/srv-test/env-vars/BITACORA_FERNET_KEY','PUT',{'value':key}),calls)
+        self.assertNotIn(key,output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
