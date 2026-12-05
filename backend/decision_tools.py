@@ -160,6 +160,19 @@ class Action(Input):
     accion: Literal['aceptar', 'confirmar', 'rechazar', 'retirar', 'cerrar']
 
 
+class RequestAction(Input):
+    version: int = Field(ge=1)
+    accion: Literal['cerrar', 'editar']
+    titulo: str | None = Field(default=None, min_length=5, max_length=150)
+    descripcion: str | None = Field(default=None, min_length=10, max_length=1500)
+
+    @model_validator(mode='after')
+    def edit_text(self):
+        if self.accion == 'editar' and (self.titulo is None or self.descripcion is None):
+            raise ValueError('Completa el título y la descripción de la solicitud.')
+        return self
+
+
 def scope(user):
     return 'all' if is_all_tenants(user) else str(user.id_tenant or 0)
 
@@ -477,11 +490,18 @@ def publish(b: SearchRequest, db: Session = Depends(get_db), user=Depends(get_cu
 
 
 @router.put('/bolsa/solicitudes/{ident}')
-def close_request(ident: int, b: Action, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def close_request(ident: int, b: RequestAction, db: Session = Depends(get_db), user=Depends(get_current_user)):
     require_staff(user)
     r = db.query(Request).filter_by(id=ident, id_tenant=user.id_tenant).with_for_update().first()
     if not r: raise HTTPException(404, 'Solicitud no encontrada.')
     if r.version != b.version: conflict(r, lambda x: request_json(x, db))
+    if b.accion == 'editar':
+        if r.estado != 'Abierta': raise HTTPException(422, 'Solo puedes editar el texto de una solicitud abierta.')
+        r.datos = {**r.datos, 'titulo': b.titulo, 'descripcion': b.descripcion}
+        r.version += 1
+        r.historial = r.historial + [event(user, 'Título y descripción actualizados')]
+        db.commit()
+        return request_json(r, db)
     if b.accion != 'cerrar' or r.estado != 'Abierta': raise HTTPException(422, 'Solo puedes cerrar una solicitud abierta.')
     r.estado = 'Cerrada'; r.version += 1; r.historial = r.historial + [event(user, 'Solicitud cerrada')]
     for o in db.query(Offer).filter_by(id_solicitud=r.id).all():

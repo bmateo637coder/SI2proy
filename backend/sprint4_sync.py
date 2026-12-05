@@ -92,7 +92,7 @@ def sync(body: Comando, db: Session = Depends(get_db), user=Depends(get_current_
             if method == 'POST' and not ident:
                 result = (decision.publish(checked(decision.SearchRequest, data), s, user) if route.endswith('solicitudes') else decision.propose(checked(decision.OfferIn, data), s, user))
             elif method == 'PUT' and ident:
-                result = (decision.close_request(int(ident), checked(decision.Action, payload), s, user) if route.endswith('solicitudes') else decision.agreement(int(ident), checked(decision.Action, payload), s, user))
+                result = (decision.close_request(int(ident), checked(decision.RequestAction, payload), s, user) if route.endswith('solicitudes') else decision.agreement(int(ident), checked(decision.Action, payload), s, user))
             else: raise HTTPException(422, 'Comando de bolsa inválido.')
         else: raise HTTPException(422, 'Comando de decisiones inválido.')
     elif commercial:

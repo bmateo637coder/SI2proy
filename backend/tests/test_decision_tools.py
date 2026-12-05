@@ -171,6 +171,31 @@ def test_marketplace_revalidates_property_and_closing(api):
     assert client.get('/api/bolsa/propuestas',headers=headers()).json()[0]['estado']=='Rechazada'
 
 
+def test_request_text_edit_is_owned_versioned_idempotent_and_preserves_terms(api):
+    client,_=api
+    request,offer=request_and_offer(client)
+    path=f"/api/bolsa/solicitudes/{request['id']}"
+    edit={'accion':'editar','version':1,'titulo':'Casa para comprar con espacios familiares','descripcion':'Buscamos una casa disponible para nuestro cliente; recibimos propuestas de colaboración.'}
+    assert client.put(path,headers=headers('admin2',2),json=edit).status_code==404
+    assert client.put(path,headers=headers('client1',1),json=edit).status_code==403
+    assert client.put(path,headers=headers(),json={**edit,'titulo':'   '}).status_code==422
+    command={'uuid':str(uuid4()),'metodo':'PUT','ruta':path,'datos':edit,'version':1}
+    r=client.post('/api/servicios/sync',headers=headers(),json=command)
+    assert r.status_code==200,r.text
+    saved=r.json()
+    assert saved['version']==2 and saved['titulo']==edit['titulo'] and saved['descripcion']==edit['descripcion']
+    for key in ['operacion','presupuesto','zona','habitaciones','estado','id_tenant']:
+        assert saved[key]==request[key]
+    assert client.post('/api/servicios/sync',headers=headers(),json=command).json()['version']==2
+    assert client.put(path,headers=headers(),json=edit).status_code==409
+    assert saved['historial'][-1]['accion']=='Título y descripción actualizados'
+    # Cambiar únicamente el texto no invalida una propuesta ni su comisión.
+    offer_path=f"/api/bolsa/propuestas/{offer['id']}"
+    assert client.put(offer_path,headers=headers(),json={'accion':'aceptar','version':1}).json()['estado']=='Aceptada'
+    assert client.put(offer_path,headers=headers('admin2',2),json={'accion':'confirmar','version':2}).json()['estado']=='Acordada'
+    assert client.put(path,headers=headers(),json={**edit,'version':3}).status_code==422
+
+
 def test_required_fields_are_readable(api):
     client,_=api
     r=client.post('/api/decisiones/escenarios',headers=headers(),json={**BASE,'nombre':'   '})

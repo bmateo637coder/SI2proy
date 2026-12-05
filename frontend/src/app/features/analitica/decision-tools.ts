@@ -9,7 +9,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { investmentDefaults, prioritiesDefaults, investmentResult, compareProperties, nearbyServices } from '../../core/services/decision-math';
 import { ApiFeedback } from '../../core/services/api-feedback.service';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink,RouterLinkActive],templateUrl:'./decision-tools.html',styleUrls:['../parcial2.css','./decision-tools.css']})
+@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink,RouterLinkActive],templateUrl:'./decision-tools.html',styleUrls:['../parcial2.css','./decision-tools.css','./marketplace-layout.css','./marketplace-cards.css','./marketplace-offers.css']})
 export class DecisionToolsPage implements OnDestroy {
  private root=inject(ElementRef<HTMLElement>);private feedback=inject(ApiFeedback);
  operation='Venta';
@@ -20,11 +20,12 @@ export class DecisionToolsPage implements OnDestroy {
  private http=inject(HttpClient);private cdr=inject(ChangeDetectorRef);auth=inject(AuthService);mode=inject(ActivatedRoute).snapshot.data['tool']||'comparar';alive=true;
  data:any=null;scenarios:any[]=[];requests:any[]=[];offers:any[]=[];selected:number[]=[];priorities:any=prioritiesDefaults();comparison:any=null;investment:any=investmentDefaults();editing:any=null;scenarioSelection:number[]=[];envId:number|null=null;pref:any={hospitales:3,universidades:3,transporte:3,supermercados:3,radio_m:2000,version:0};busy=false;error='';notice='';query='';
  search:any={titulo:'',descripcion:'',operacion:'Venta',presupuesto:100000,zona:'',habitaciones:0};proposal:any={id_solicitud:null,id_propiedad:null,mensaje:'',comision_total_pct:3,reparto_solicitante_pct:50};
+ marketTab:'solicitudes'|'propuestas'='solicitudes';marketQuery='';marketOperation='';marketState='Abierta';marketCompany:number|null=null;offerState='';offerRequest:number|null=null;requestFormOpen=false;editingRequest:any=null;
  weights=['precio','superficie','ubicacion','caracteristicas'];categories=['hospitales','universidades','transporte','supermercados'];
  labels:any={precio:'Precio',superficie:'Superficie',ubicacion:'Ubicación',caracteristicas:'Características',hospitales:'Hospitales',universidades:'Universidades',transporte:'Transporte',supermercados:'Supermercados'};
  investmentMax(field:string){return field==='vacancia_meses'?12:field==='administracion_pct'?100:field==='alquiler_mensual'?9999999:['gastos_anuales','mantenimiento_anual'].includes(field)?99999999:999999999;}
  numbers=[['precio','Precio de compra (USD)'],['compra_gastos','Gastos de compra (USD)'],['reforma','Reforma inicial (USD)'],['alquiler_mensual','Alquiler mensual (USD)'],['gastos_anuales','Gastos anuales: impuestos, seguros y otros (USD)'],['mantenimiento_anual','Mantenimiento anual (USD)'],['vacancia_meses','Meses al año sin inquilino'],['administracion_pct','Administración (% del ingreso cobrado)']];
- titles:any={comparar:'Comparador inteligente de inmuebles',rentabilidad:'Rentabilidad de inversión',bolsa:'Bolsa entre inmobiliarias',entorno:'Entorno del inmueble'};
+ titles:any={comparar:'Comparador inteligente de inmuebles',rentabilidad:'Rentabilidad de inversión',bolsa:'Bolsa de solicitudes',entorno:'Entorno del inmueble'};
  constructor(){void this.load();}
  ngOnDestroy(){this.alive=false;}
  get writable(){return !this.auth.allTenants()&&Number(this.auth.tenantId())>0;}
@@ -50,13 +51,39 @@ export class DecisionToolsPage implements OnDestroy {
  get nearby(){return nearbyServices(this.environment,this.pref);}
  async refreshEnvironment(){if(!this.envId||!this.hasLocation)return;this.busy=true;this.error='';this.feedback.clear();try{await this.call('/api/decisiones/entorno/'+this.envId+'/actualizar','POST',{});if(this.alive)await this.load();}catch(e){this.error=errorTexto(e,'Conéctate para actualizar los servicios cercanos.');this.reveal('[role=alert]');}finally{if(this.alive){this.busy=false;this.cdr.markForCheck();}}}
  savePreferences(){void this.action(()=>this.call('/api/decisiones/preferencias','PUT',Object.fromEntries([...this.categories,'radio_m','version'].map(k=>[k,this.pref[k]]))));}
- publish(){void this.action(async()=>{const r=await this.call('/api/bolsa/solicitudes','POST',this.search);this.search={titulo:'',descripcion:'',operacion:'Venta',presupuesto:100000,zona:'',habitaciones:0};return r;});}
- openOffer(r:any){this.proposal={id_solicitud:r.id,id_propiedad:null,mensaje:'',comision_total_pct:3,reparto_solicitante_pct:50};this.reveal('#offer-form');}
- get candidates(){const r=this.requests.find(r=>r.id===this.proposal.id_solicitud);return (this.data?.propiedades||[]).filter((p:any)=>r&&p.id_tenant===Number(this.auth.tenantId())&&p.estado==='Disponible'&&p.operacion===r.operacion&&p.precio<=Number(r.presupuesto)&&(!r.habitaciones||p.habitaciones>=r.habitaciones)&&(!r.zona||(p.zona+' '+p.direccion).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(r.zona.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())));}
+ publish(){const edit=this.editingRequest;void this.action(async()=>{const r=edit?await this.call('/api/bolsa/solicitudes/'+edit.id,'PUT',{accion:'editar',version:edit.version,titulo:this.search.titulo,descripcion:this.search.descripcion}):await this.call('/api/bolsa/solicitudes','POST',this.search);this.cancelRequest();this.marketTab='solicitudes';this.marketState='Abierta';this.marketQuery='';this.marketOperation='';this.marketCompany=null;this.reveal('#market-requests');return r;});}
+ openOffer(r:any){this.requestFormOpen=false;this.proposal={id_solicitud:r.id,id_propiedad:null,mensaje:'',comision_total_pct:3,reparto_solicitante_pct:50};this.reveal('#offer-form');}
+ matchingProperties(r:any){return (this.data?.propiedades||[]).filter((p:any)=>r&&p.id_tenant===Number(this.auth.tenantId())&&p.estado==='Disponible'&&p.operacion===r.operacion&&p.precio<=Number(r.presupuesto)&&(!r.habitaciones||p.habitaciones>=r.habitaciones)&&(!r.zona||this.normalize(p.zona+' '+p.direccion).includes(this.normalize(r.zona))));}
+ get candidates(){return this.matchingProperties(this.requests.find(r=>r.id===this.proposal.id_solicitud));}
  get offerCandidates(){return this.candidates.filter((p:any)=>!this.offers.some(o=>o.id_solicitud===this.proposal.id_solicitud&&o.id_propiedad===p.id&&['Propuesta','Aceptada','Acordada'].includes(o.estado)));}
  sendOffer(){if(!this.offerCandidates.some((p:any)=>p.id===this.proposal.id_propiedad)){this.error='Selecciona un inmueble disponible que cumpla la solicitud y que todavía no hayas ofrecido.';return;}void this.action(async()=>{const r=await this.call('/api/bolsa/propuestas','POST',this.proposal);this.proposal.id_solicitud=null;return r;});}
- changeOffer(o:any,accion:string){if(confirm('¿Confirmar '+accion+'? El acuerdo requiere aceptación de ambas inmobiliarias y se valida al sincronizar.'))void this.action(()=>this.call('/api/bolsa/propuestas/'+o.id,'PUT',{accion,version:o.version}));}
+ changeOffer(o:any,accion:string){if(confirm('¿Quieres '+this.actionLabel(accion)+'?'))void this.action(()=>this.call('/api/bolsa/propuestas/'+o.id,'PUT',{accion,version:o.version}));}
  close(r:any){if(confirm('¿Cerrar la solicitud y rechazar las propuestas pendientes?'))void this.action(()=>this.call('/api/bolsa/solicitudes/'+r.id,'PUT',{accion:'cerrar',version:r.version}));}
  mine(id:number){return Number(this.auth.tenantId())===id;}
+ normalize(value:any){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+ requestIntent(r:any){return r?.operacion==='Alquiler'?'Alquiler':r?.operacion==='Anticretico'?'Anticrético':'Compra';}
+ suggestedTitle(r:any){const intent=r.operacion==='Alquiler'?'para alquilar':r.operacion==='Anticretico'?'en anticrético':'para comprar';return `Buscamos inmueble${Number(r.habitaciones)>0?' de '+r.habitaciones+' habitaciones':''} ${intent}${r.zona?.trim()?' en '+r.zona.trim():''}`.slice(0,150);}
+ requestTitle(r:any){return !r?'Solicitud no disponible':/^\[(DEMO DEC|REVISION)\]/.test(r.titulo)?this.suggestedTitle(r):r.titulo;}
+ demoRequest(r:any){return /^\[(DEMO DEC|REVISION)\]/.test(r?.titulo||'')||this.normalize(r?.descripcion).includes('solicitud de demostracion');}
+ requestRef(id:number){return id<0?'Pendiente de publicar':'SOL-'+String(id).padStart(4,'0');}
+ get marketCompanies(){const values=new Map<number,{id:number;nombre:string}>();for(const r of this.requests)values.set(r.id_tenant,{id:r.id_tenant,nombre:r.inmobiliaria});return [...values.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));}
+ get visibleRequests(){return this.requests.filter(r=>(!this.marketOperation||r.operacion===this.marketOperation)&&(!this.marketState||r.estado===this.marketState)&&(this.marketCompany===null||r.id_tenant===this.marketCompany)&&this.normalize([this.requestTitle(r),r.titulo,r.descripcion,r.inmobiliaria,r.zona,this.requestRef(r.id)].join(' ')).includes(this.normalize(this.marketQuery)));}
+ get openRequests(){return this.requests.filter(r=>r.estado==='Abierta').length;}
+ get waitingOffers(){return this.offers.filter(o=>['Propuesta','Aceptada'].includes(o.estado)).length;}
+ get agreedOffers(){return this.offers.filter(o=>o.estado==='Acordada').length;}
+ get visibleOffers(){return this.offers.filter(o=>(!this.offerState||o.estado===this.offerState)&&(this.offerRequest===null||o.id_solicitud===this.offerRequest));}
+ requestFor(o:any){return this.requests.find(r=>r.id===o.id_solicitud);}
+ get selectedOfferRequest(){return this.requests.find(r=>r.id===this.proposal.id_solicitud);}
+ get offerRequestTitle(){return this.requestTitle(this.requests.find(r=>r.id===this.offerRequest));}
+ offersFor(r:any){return this.offers.filter(o=>o.id_solicitud===r.id).length;}
+ matchingCount(r:any){return this.matchingProperties(r).filter((p:any)=>!this.offers.some(o=>o.id_solicitud===r.id&&o.id_propiedad===p.id&&['Propuesta','Aceptada','Acordada'].includes(o.estado))).length;}
+ resetMarketFilters(){this.marketQuery='';this.marketOperation='';this.marketState='Abierta';this.marketCompany=null;}
+ newRequest(){this.cancelRequest();this.proposal.id_solicitud=null;this.requestFormOpen=true;this.marketTab='solicitudes';this.reveal('#request-form');}
+ cancelRequest(){this.requestFormOpen=false;this.editingRequest=null;this.search={titulo:'',descripcion:'',operacion:'Venta',presupuesto:100000,zona:'',habitaciones:0};}
+ editRequest(r:any){this.editingRequest=r;this.search={...r,titulo:this.requestTitle(r)};this.requestFormOpen=true;this.marketTab='solicitudes';this.proposal.id_solicitud=null;this.reveal('#request-form');}
+ showOffers(r?:any){this.marketTab='propuestas';this.offerRequest=r?.id??null;this.offerState='';this.reveal('#market-offers');}
+ offerStatus(o:any){return ({Propuesta:'Pendiente de aceptación',Aceptada:'Pendiente de confirmación',Acordada:'Acuerdo confirmado',Rechazada:'Propuesta rechazada',Retirada:'Propuesta retirada'} as any)[o.estado]||o.estado;}
+ offerNext(o:any){if(o.pendiente)return 'La propuesta se confirmará al recuperar conexión y revisar las condiciones.';if(o.estado==='Propuesta')return this.mine(o.solicitante_tenant)?'Tu inmobiliaria puede aceptar las condiciones o rechazar la propuesta.':'La inmobiliaria solicitante debe revisar y aceptar las condiciones.';if(o.estado==='Aceptada')return this.mine(o.id_tenant)?'La solicitante aceptó. Confirma el acuerdo para completar la colaboración.':'Falta que la inmobiliaria oferente confirme el acuerdo.';if(o.estado==='Acordada')return 'Ambas inmobiliarias confirmaron las condiciones de colaboración.';return 'Esta propuesta ya no está activa.';}
+ actionLabel(action:string){return ({aceptar:'aceptar estas condiciones',confirmar:'confirmar el acuerdo',rechazar:'rechazar esta propuesta',retirar:'retirar esta propuesta'} as any)[action]||action;}
  pending(r:any){return r.pendiente?' · Pendiente de sincronizar':'';}
 }

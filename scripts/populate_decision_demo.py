@@ -8,6 +8,11 @@ import os
 from populate_sprint4_demo import API
 
 MARK = '[DEMO DEC]'
+REQUEST_TITLES = {'Venta': 'Buscamos un inmueble para comprar', 'Alquiler': 'Buscamos un inmueble en alquiler', 'Anticretico': 'Buscamos un inmueble en anticrético'}
+
+
+def demo_request(row):
+    return row['titulo'].startswith(MARK) or MARK in row.get('descripcion', '')
 
 
 def populate(api, apply=False, environments=True):
@@ -29,9 +34,9 @@ def populate(api, apply=False, environments=True):
             api.call('/api/decisiones/escenarios', body=b, tid=tid, method='POST');counts['escenarios_creados']+=1
     for tid in (1,2,3):
         for operation in ('Venta','Alquiler','Anticretico'):
-            title=f'{MARK} Búsqueda de {operation.lower()} · empresa {tid}'
-            if any(r['titulo']==title and r['id_tenant']==tid for r in requests): continue
-            r=api.call('/api/bolsa/solicitudes', body=dict(titulo=title,descripcion='Solicitud académica de colaboración. Se busca un inmueble disponible; no corresponde a un cliente real.',operacion=operation,presupuesto=99999999,zona='',habitaciones=0), tid=tid, method='POST')
+            title=REQUEST_TITLES[operation]
+            if any(demo_request(r) and r['id_tenant']==tid and r['operacion']==operation for r in requests): continue
+            r=api.call('/api/bolsa/solicitudes', body=dict(titulo=title,descripcion='Recibimos propuestas de inmuebles disponibles que cumplan la operación solicitada. Comparte las características y las condiciones de colaboración. Solicitud de demostración '+MARK+'.',operacion=operation,presupuesto=99999999,zona='',habitaciones=0), tid=tid, method='POST')
             requests.append(r);counts['solicitudes_creadas']+=1
     offers=api.call('/api/bolsa/propuestas',tid='all')
     for index,tid in enumerate((1,2,3)):
@@ -46,7 +51,7 @@ def populate(api, apply=False, environments=True):
         available=[p for p in bundles[tid]['propiedades'] if p['estado']=='Disponible']
         if not available:continue
         p=available[0]
-        r=next((r for r in requests if r['titulo'].startswith(MARK) and r['id_tenant']==tid%3+1 and r['operacion']==p['operacion'] and r['estado']=='Abierta'),None)
+        r=next((r for r in requests if demo_request(r) and r['id_tenant']==tid%3+1 and r['operacion']==p['operacion'] and r['estado']=='Abierta'),None)
         if not r:continue
         if any(o['id_solicitud']==r['id'] and o['id_propiedad']==p['id'] for o in offers):continue
         o=api.call('/api/bolsa/propuestas', body=dict(id_solicitud=r['id'],id_propiedad=p['id'],mensaje=f'{MARK} Propuesta académica: comisión y reparto de ejemplo, sin operación comercial real.',comision_total_pct=3,reparto_solicitante_pct=50),tid=tid,method='POST');counts['propuestas_creadas']+=1
