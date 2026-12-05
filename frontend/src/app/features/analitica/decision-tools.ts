@@ -20,7 +20,7 @@ export class DecisionToolsPage implements OnDestroy {
  ngOnDestroy(){this.alive=false;}
  get writable(){return !this.auth.allTenants()&&Number(this.auth.tenantId())>0;}
  async call(path:string,method='GET',body?:any){return firstValueFrom(this.http.request<any>(method,API+path,{headers:authHeaders(),body}));}
- async load(){this.busy=true;this.error='';try{const d=await this.call('/api/decisiones/datos');if(!this.alive)return;this.data=d;this.pref=d.preferencias;this.envId??=d.propiedades[0]?.id??null;
+ async load(){this.busy=true;this.error='';try{const d=await this.call('/api/decisiones/datos');if(!this.alive)return;this.data=d;this.pref=d.preferencias;this.envId??=d.propiedades.find((p:any)=>d.entornos?.[String(p.id)])?.id??d.propiedades[0]?.id??null;
    if(this.mode==='rentabilidad')this.scenarios=await this.call('/api/decisiones/escenarios');
    if(this.mode==='bolsa')[this.requests,this.offers]=await Promise.all([this.call('/api/bolsa/solicitudes'),this.call('/api/bolsa/propuestas')]);
   }catch(e){this.error=errorTexto(e,'No se pudieron descargar los datos. Conéctate para la primera descarga.');}finally{if(this.alive){this.busy=false;this.cdr.markForCheck();}}}

@@ -119,7 +119,7 @@ def main():
 
 - Comparador inteligente de hasta cuatro inmuebles, con prioridades y explicaciones reproducibles offline.
 - Simulador de rentabilidad con vacancia, gastos, mantenimiento y escenarios personales comparables.
-- Bolsa entre inmobiliarias: solicitudes, propiedades coincidentes, doble confirmaci?n y reparto de comisiones.
+- Bolsa entre inmobiliarias: solicitudes, propiedades coincidentes, doble confirmación y reparto de comisiones.
 - Entorno con servicios OpenStreetMap, preferencias personales, distancias y descarga local.
 - Formularios con mensajes visibles para campos obligatorios y valores fuera de rango.
 - Embudo comercial Kanban: oportunidades, responsables, contactos, montos USD, etapas e historial.

@@ -82,7 +82,7 @@ class _DecisionState extends State<DecisionToolsScreen> {
       if (!mounted) return;
       data = d;
       pref = Map<String, dynamic>.from(d['preferencias']);
-      envId ??= properties.firstOrNull?['id'] as int?;
+      envId ??= properties.where((p)=>(d['entornos'] as Map?)?.containsKey('${p['id']}')==true).firstOrNull?['id'] as int? ?? properties.firstOrNull?['id'] as int?;
       if (widget.tool == 'rentabilidad')
         scenarios = maps(await service.get('/api/decisiones/escenarios'));
       if (widget.tool == 'bolsa') {

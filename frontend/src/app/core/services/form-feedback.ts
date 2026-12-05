@@ -29,7 +29,10 @@ export class FormFeedback {
   // minlength de ngModel no siempre aparece en validity al escribir por código.
   const min=Number(node.getAttribute('minlength'));if(!message&&min>0&&node.value.trim().length>0&&node.value.trim().length<min)message=`Ingresa al menos ${min} caracteres.`;
   if(!message){current?.remove();node.removeAttribute('aria-invalid');if(currentId){const ids=(node.getAttribute('aria-describedby')||'').split(' ').filter(id=>id!==currentId);if(ids.length)node.setAttribute('aria-describedby',ids.join(' '));else node.removeAttribute('aria-describedby');}return true;}
-  if(show||current){const span=current||this.doc.createElement('span');if(!current){span.id=currentId||`field-feedback-${++this.sequence}`;node.dataset['feedbackId']=span.id;span.className='field-feedback';span.setAttribute('role','alert');node.insertAdjacentElement('afterend',span);const ids=new Set((node.getAttribute('aria-describedby')||'').split(' ').filter(Boolean));ids.add(span.id);node.setAttribute('aria-describedby',[...ids].join(' '));}span.textContent=message;node.setAttribute('aria-invalid','true');}
+  if(show||current){const span=current||this.doc.createElement('span');if(!current){
+   const label=node.closest('label');const name=label?Array.from(label.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent?.trim()).filter(Boolean).join(' '):'';
+   if(name&&!node.hasAttribute('aria-label'))node.setAttribute('aria-label',name);
+   span.id=currentId||`field-feedback-${++this.sequence}`;node.dataset['feedbackId']=span.id;span.className='field-feedback';span.setAttribute('role','alert');node.insertAdjacentElement('afterend',span);const ids=new Set((node.getAttribute('aria-describedby')||'').split(' ').filter(Boolean));ids.add(span.id);node.setAttribute('aria-describedby',[...ids].join(' '));}span.textContent=message;node.setAttribute('aria-invalid','true');}
   return false;
  }
 }

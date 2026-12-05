@@ -136,7 +136,7 @@ Future<void> workspaceForm(
                                 return 'Este campo es obligatorio';
                               if (f.number &&
                                   (v ?? '').isNotEmpty &&
-                                  num.tryParse(v!.replaceAll(',', '.')) == null)
+                                  !(num.tryParse(v!.replaceAll(',', '.'))?.isFinite ?? false))
                                 return 'Ingresa un número válido';
                               return null;
                             },

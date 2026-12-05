@@ -1,3 +1,4 @@
+import { RequiredField } from '../../core/directives/required-field';
 import { Component, ChangeDetectorRef } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -7,7 +8,7 @@ import { environment } from '../../../environments/environment';
 
 @Component({
   standalone: true,
-  imports: [ReactiveFormsModule, CommonModule, RouterLink],
+  imports: [RequiredField,ReactiveFormsModule, CommonModule, RouterLink],
   selector: 'app-forgot-password',
   styleUrl: './forgot-password.css',
   templateUrl: './forgot-password.html',

@@ -1,3 +1,4 @@
+import { RequiredField } from '../../../core/directives/required-field';
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
@@ -8,7 +9,7 @@ import { environment } from '../../../../environments/environment';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [RequiredField,CommonModule, ReactiveFormsModule, FormsModule],
   selector: 'app-contratos',
   templateUrl: './contratos.html',
 })
