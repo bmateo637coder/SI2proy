@@ -173,7 +173,7 @@ def property_json(p):
                 superficie=numeric(p, 'Metros Cuadrados', 'Superficie', 'm2', 'Área'),
                 habitaciones=p.habitaciones, garaje=p.garaje, amueblado=p.amueblado,
                 latitud=p.latitud, longitud=p.longitud,
-                caracteristicas=[dict(nombre=c.nombre, valor=c.valor) for c in p.caracteristicas])
+                caracteristicas=[dict(nombre=c.nombre, valor=c.valor) for c in sorted(p.caracteristicas, key=lambda c: (c.nombre, c.valor))])
 
 
 def money(n):
@@ -439,7 +439,9 @@ def propose(b: OfferIn, db: Session = Depends(get_db), user=Depends(get_current_
 @router.put('/bolsa/propuestas/{ident}')
 def agreement(ident: int, b: Action, db: Session = Depends(get_db), user=Depends(get_current_user)):
     require_staff(user)
-    initial = db.get(Offer, ident)
+    # Solo leer la FK: cargar aquí la entidad completa dejaría una versión
+    # antigua en el identity map mientras se espera el bloqueo de la solicitud.
+    initial = db.query(Offer.id_solicitud).filter(Offer.id == ident).first()
     if not initial: raise HTTPException(404, 'Propuesta no encontrada.')
     # Orden único de bloqueo: solicitud y luego propuesta.
     r = db.query(Request).filter_by(id=initial.id_solicitud).with_for_update().first()
@@ -453,7 +455,7 @@ def agreement(ident: int, b: Action, db: Session = Depends(get_db), user=Depends
     state = transitions.get((b.accion, requester, o.estado))
     if not state or r.estado != 'Abierta': raise HTTPException(409, 'La acción no corresponde a tu inmobiliaria o al estado actual del acuerdo.')
     if state in ('Aceptada', 'Acordada'):
-        p = db.get(m.Propiedad, o.id_propiedad)
+        p = db.query(m.Propiedad).filter_by(id_propiedad=o.id_propiedad).with_for_update().first()
         if not p or not matches(p, r.datos) or property_json(p) != o.datos['inmueble']:
             raise HTTPException(409, 'El inmueble o sus condiciones cambiaron. Retira la propuesta y envía una nueva para revisar los términos.')
     o.estado = state; o.version += 1; o.historial = o.historial + [event(user, state)]

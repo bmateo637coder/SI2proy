@@ -103,3 +103,32 @@ def test_required_fields_are_readable(api):
     assert r.status_code==422 and 'vacío' in r.json()['detail'][0]['msg']
     r=client.post('/api/bolsa/solicitudes',headers=headers(),json={})
     assert r.status_code==422 and 'obligatorio' in r.json()['detail'][0]['msg']
+
+
+def test_agreement_refetches_version_after_waiting_for_request_lock(api):
+    """Reproduce en PostgreSQL una aceptación concurrente mientras espera el lock."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from sqlalchemy import event
+    from decision_tools import Request, Offer
+    client,factory=api
+    engine=factory.kw['bind']
+    if engine.dialect.name!='postgresql':pytest.skip('Requiere bloqueos reales de PostgreSQL.')
+    request,offer=request_and_offer(client)
+    waiting=threading.Event()
+    def observe(_conn,_cursor,statement,_params,_context,_many):
+        if 'bolsa_solicitud' in statement and 'FOR UPDATE' in statement:waiting.set()
+    with factory() as first:
+        first.query(Request).filter_by(id=request['id']).with_for_update().one()
+        o=first.get(Offer,offer['id']);o.version=2;o.estado='Aceptada'
+        event.listen(engine,'before_cursor_execute',observe)
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                response=pool.submit(client.put,f"/api/bolsa/propuestas/{o.id}",headers=headers(),json={'accion':'aceptar','version':1})
+                blocked=waiting.wait(10)
+                first.commit()
+                result=response.result(timeout=20)
+        finally:
+            event.remove(engine,'before_cursor_execute',observe)
+    assert blocked
+    assert result.status_code==409 and result.json()['detail']['servidor']['version']==2
