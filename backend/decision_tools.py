@@ -333,7 +333,7 @@ def environment_data(p):
     lat, lon = p.latitud, p.longitud
     if lat is None or lon is None or not (-85 <= lat <= 85 and -180 <= lon <= 180):
         raise HTTPException(422, 'Este inmueble no tiene coordenadas válidas. Registra su ubicación para consultar el entorno.')
-    query = f'[out:json][timeout:8];(nwr(around:5000,{lat},{lon})[amenity~"^(hospital|university|bus_station)$"];nwr(around:5000,{lat},{lon})[shop=supermarket];node(around:5000,{lat},{lon})[highway=bus_stop];);out center 500;'
+    query = f'[out:json][timeout:20];(nwr(around:5000,{lat},{lon})[amenity~"^(hospital|university|bus_station)$"];nwr(around:5000,{lat},{lon})[shop=supermarket];node(around:5000,{lat},{lon})[highway=bus_stop];);out center 500;'
     raw = None
     provider = None
     for endpoint in OVERPASS_ENDPOINTS:
@@ -341,7 +341,9 @@ def environment_data(p):
             'User-Agent': 'Raices-SI2/3.4 (real-estate neighborhood viewer)',
             'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json'})
         try:
-            with urlopen(req, timeout=12) as response: candidate = json.load(response)
+            # Incluye la espera de turno de las instancias públicas. Dos intentos
+            # permanecen por debajo del límite de 90 s del cliente móvil.
+            with urlopen(req, timeout=28) as response: candidate = json.load(response)
             # Overpass puede devolver HTTP 200 con un error o resultados parciales.
             if not isinstance(candidate, dict) or not isinstance(candidate.get('elements'), list) or candidate.get('remark'):
                 raise ValueError('Respuesta incompleta del proveedor')

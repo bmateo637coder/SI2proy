@@ -25,7 +25,7 @@ def test_environment_fails_over_without_storing_partial_or_invalid_services(monk
     monkeypatch.setattr('urllib.request.urlopen',remote)
     result=environment_data(SimpleNamespace(latitud=-17.73,longitud=-63.175))
     assert [u for u,_ in calls]==list(OVERPASS_ENDPOINTS)
-    assert all(t<=12 for _,t in calls)
+    assert sum(t for _,t in calls)<=60
     assert result['proveedor']==OVERPASS_ENDPOINTS[1]
     assert len(result['servicios'])==1 and result['servicios'][0]['categoria']=='hospitales'
 
