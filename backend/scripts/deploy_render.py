@@ -144,6 +144,16 @@ def inspect_service(service):
                     'dependencia':r'ModuleNotFoundError|ImportError', 'health':r'health check.*(fail|timed out)', 'tarea_diaria':r'backup diario|registrando vencimientos'}
         print('Diagnóstico de logs: ' + json.dumps({'cantidad':len(messages), 'señales':{k:sum(bool(re.search(v,m,re.I)) for m in messages) for k,v in patterns.items()},
             'excepciones':sorted(set(t for msg in messages for t in re.findall(r'\b([A-Za-z_]+(?:Error|Exception)):',msg)))}), flush=True)
+        # Mostrar solo errores de arranque, nunca líneas de solicitudes ni SQL.
+        startup = []
+        for message in messages:
+            match = re.search(r'\b((?:ValueError|ImportError|ModuleNotFoundError|NameError|TypeError|SyntaxError):[^\n]*)', message)
+            if not match: continue
+            detail = match.group(1)
+            for value in values.values():
+                if value and len(value) >= 4: detail = detail.replace(value, '[valor oculto]')
+            startup.append(safe(detail)[:400])
+        if startup: print('Errores de arranque (valores de entorno ocultos): '+json.dumps(sorted(set(startup))),flush=True)
     except (SystemExit, KeyError, TypeError):
         print('Los logs no están disponibles con este acceso; se conserva el estado del servicio.',flush=True)
 
