@@ -250,7 +250,7 @@ def deploy(service, url):
         audit = backup_audit(service, url)
     from cryptography.fernet import Fernet
     key = next((r['envVar']['value'] for r in variables if r['envVar']['key']=='BITACORA_FERNET_KEY'), '')
-    try: Fernet(key.encode())
+    try: Fernet(base64.urlsafe_b64encode(base64.b64decode(key, altchars=b'-_', validate=True)))
     except (ValueError, TypeError): raise SystemExit('La clave de auditoría configurada no es válida; se conserva la versión activa.') from None
     if persistent_audit:
         _, call = audit_session(service, url)
