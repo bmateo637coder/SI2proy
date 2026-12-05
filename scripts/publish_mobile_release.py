@@ -117,6 +117,9 @@ def main():
         raise RuntimeError('La versión existente corresponde a otro commit; se conserva sin modificarla.')
     notes = f'''Raíces Android 3.4.1, conectada al backend de producción.
 
+- Corrección del comparador: selección por operación, límite de cuatro inmuebles y botón disponible desde dos alternativas compatibles.
+- Formularios con errores de validación y conflictos legibles; actualización de datos para evitar repetir versiones obsoletas.
+- Bolsa sin propuestas activas duplicadas y entorno protegido para inmuebles sin coordenadas.
 - Comparador inteligente de hasta cuatro inmuebles, con prioridades y explicaciones reproducibles offline.
 - Simulador de rentabilidad con vacancia, gastos, mantenimiento y escenarios personales comparables.
 - Bolsa entre inmobiliarias: solicitudes, propiedades coincidentes, doble confirmación y reparto de comisiones.

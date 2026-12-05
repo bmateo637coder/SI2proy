@@ -11,6 +11,8 @@ Las cuatro herramientas tienen pantallas Angular y Flutter nativas. En la web se
 
 ## Comparador
 
+Elige primero **Operación para comparar**: Venta, Alquiler o Anticrético. La lista muestra solo inmuebles disponibles de esa operación; cambiarla limpia la selección anterior. El botón se habilita con dos inmuebles y se pueden seleccionar como máximo cuatro. Así se evita el mensaje «Selecciona inmuebles de la misma operación» al utilizar la pantalla.
+
 Selecciona entre dos y cuatro inmuebles de la misma operación. Cambia la importancia de precio, superficie, ubicación y características de 0 a 10. Indica zona, habitaciones, garaje y amueblado que prefieres. El asistente multicriterio ordena las alternativas, explica cada criterio y muestra la ficha comparativa. El precio se puntúa relativo al rango seleccionado, la superficie respecto al mayor valor, la ubicación por coincidencia textual de zona/dirección y las características por proporción de requisitos satisfechos. Un dato ausente o un criterio sin requisito no aporta puntos; nunca se inventan características. Un empate se desempata por precio e identificador y se informa al usuario. No depende de una clave generativa externa y permite repetir la decisión sin conexión.
 
 ## Rentabilidad
@@ -20,6 +22,8 @@ Todos los importes se expresan en USD. Inversión = precio + gastos de compra + 
 Cada usuario guarda sus propios escenarios en el alcance seleccionado. Puede editar, duplicar como variante, eliminar y comparar inversión, vacancia, rentabilidad y recuperación. Las versiones detectan cambios concurrentes.
 
 ## Bolsa
+
+Para probarla como superadministrador: publica una solicitud desde una inmobiliaria concreta, cambia a otra para ofrecer un inmueble, vuelve a la solicitante para aceptar y finalmente a la oferente para confirmar. La opción **Todas las inmobiliarias** permite consultar la bolsa completa. Las propiedades con propuestas activas para una solicitud se excluyen del selector para evitar duplicados.
 
 Solo el personal de las inmobiliarias accede a la bolsa. Las solicitudes son publicaciones voluntarias visibles a otras empresas; no incluyen vínculos a fichas privadas de clientes. Una empresa concreta publica operación, presupuesto, zona, habitaciones y descripción. Otra ofrece exclusivamente un inmueble propio disponible que cumpla esos criterios. El sistema calcula el reparto complementario de la comisión (suma 100 %).
 

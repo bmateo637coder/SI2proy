@@ -37,6 +37,19 @@ void main() {
         (widget) =>
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       );
+      Future<void> waitForNativeWrite(bool Function() completed) async {
+        // SQLite y el almacenamiento seguro pueden terminar entre dos fotogramas.
+        for (var i = 0; i < 200 && !completed(); i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.pumpAndSettle();
+        expect(
+          completed(),
+          isTrue,
+          reason: 'La escritura debe llegar al servidor de prueba.',
+        );
+      }
+
       Future<void> searchWorkspace(String value) async {
         final field = find.byKey(const ValueKey('workspace-search'));
         await tester.tap(field);
@@ -127,6 +140,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Casa 1'));
       await tester.tap(find.text('Casa 2'));
+      await tester.tap(find.text('Venta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alquiler').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Comparar 0 inmuebles'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(find.text('Alquiler'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Venta').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Casa 1'));
+      await tester.tap(find.text('Casa 2'));
       await tester.scrollUntilVisible(
         find.text('Comparar 2 inmuebles'),
         200,
@@ -170,7 +201,7 @@ void main() {
         scrollable: vertical.first,
       );
       await tester.tap(find.text('Guardar escenario'));
-      await tester.pumpAndSettle();
+      await waitForNativeWrite(() => server.decisionScenarios.isNotEmpty);
       expect(server.decisionScenarios.single['nombre'], 'Escenario Android');
       expect(tester.takeException(), isNull);
       await tester.pageBack();
@@ -192,7 +223,9 @@ void main() {
         scrollable: vertical.first,
       );
       await tester.tap(find.text('Guardar mis preferencias'));
-      await tester.pumpAndSettle();
+      await waitForNativeWrite(
+        () => server.decisionPreferences['all']?['version'] == 1,
+      );
       expect(server.decisionPreferences['all']?['version'], 1);
       expect(tester.takeException(), isNull);
       await tester.pageBack();
@@ -223,7 +256,7 @@ void main() {
         scrollable: vertical.last,
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Guardar'));
-      await tester.pumpAndSettle();
+      await waitForNativeWrite(() => server.decisionRequests.isNotEmpty);
       expect(server.decisionRequests.single['titulo'], 'Solicitud Android');
       expect(server.decisionRequests.single['id_tenant'], 1);
       expect(tester.takeException(), isNull);
