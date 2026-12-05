@@ -45,6 +45,8 @@ export class DecisionToolsPage implements OnDestroy {
  copy(s:any){this.editing=null;this.investment={...Object.fromEntries(Object.keys(investmentDefaults()).map(k=>[k,s[k]])),nombre:s.nombre.slice(0,109)+' · variante'};this.reveal('#investment-form');}
  get environment(){return this.data?.entornos?.[String(this.envId)];}
  get environmentProperty(){return this.data?.propiedades.find((p:any)=>p.id===this.envId);}
+ get demoLocation(){return this.environmentProperty?.caracteristicas?.some((c:any)=>c.nombre==='Ubicación de demostración');}
+ get locationUrl(){const p=this.environmentProperty;return this.hasLocation?`https://www.openstreetmap.org/?mlat=${p.latitud}&mlon=${p.longitud}#map=16/${p.latitud}/${p.longitud}`:'';}
  get nearby(){return nearbyServices(this.environment,this.pref);}
  async refreshEnvironment(){if(!this.envId||!this.hasLocation)return;this.busy=true;this.error='';this.feedback.clear();try{await this.call('/api/decisiones/entorno/'+this.envId+'/actualizar','POST',{});if(this.alive)await this.load();}catch(e){this.error=errorTexto(e,'Conéctate para actualizar los servicios cercanos.');this.reveal('[role=alert]');}finally{if(this.alive){this.busy=false;this.cdr.markForCheck();}}}
  savePreferences(){void this.action(()=>this.call('/api/decisiones/preferencias','PUT',Object.fromEntries([...this.categories,'radio_m','version'].map(k=>[k,this.pref[k]]))));}
