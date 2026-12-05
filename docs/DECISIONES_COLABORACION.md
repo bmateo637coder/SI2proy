@@ -31,6 +31,8 @@ Se consulta [Overpass QL](https://wiki.openstreetmap.org/wiki/Overpass_API/Overp
 
 Los resultados se guardan en SQL con fuente, proveedor, coordenadas y fecha; consultas recientes de la misma ubicación reutilizan la descarga durante 24 horas. No se solicitan datos de ubicación del teléfono. Una ficha sin coordenadas explica cómo completarlas, sin inventar ubicaciones. Si cambian las coordenadas del inmueble se excluye la descarga de la ubicación anterior.
 
+Si fallan ambas instancias y el inmueble aún no tiene una descarga propia, se pueden reutilizar puntos públicos de OpenStreetMap descargados para ubicaciones cercanas en los últimos 30 días. Se recalculan las distancias, se eliminan duplicados y servicios fuera de 5 km, y se muestra explícitamente «cobertura parcial» con la fecha de la fuente más antigua utilizada. No se incluyen identificadores, direcciones ni otros datos privados de los inmuebles de origen. Esta copia parcial permite consultar datos reales mientras se recupera el proveedor y no bloquea nuevos intentos de actualización durante 24 horas.
+
 Cada cliente guarda importancia de 0 a 10 por categoría y radio de 200 a 5000 metros. El ajuste considera el servicio más próximo por categoría y su distancia relativa dentro del radio. Se muestran nombres, categorías, distancias y enlaces al mapa. Las distancias son en línea recta, no tiempos de viaje. OpenStreetMap puede tener cobertura incompleta: no encontrar un servicio no confirma que no exista. Las consultas nuevas al proveedor requieren Internet; las descargas anteriores y los cálculos quedan disponibles sin conexión.
 
 ## Copia local y sincronización

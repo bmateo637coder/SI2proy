@@ -369,18 +369,61 @@ def environment_data(p):
     return dict(servicios=sorted(pois, key=lambda p: p['distancia_m']), fuente='OpenStreetMap', proveedor=provider, fuente_url='https://www.openstreetmap.org/copyright', actualizado_en=now(), radio_m=5000, latitud=lat, longitud=lon, aviso='Distancias en línea recta. La cobertura de OpenStreetMap puede ser incompleta; no representa tiempos de viaje.')
 
 
+def nearby_cached_environment(db, p):
+    """Reutiliza únicamente puntos públicos OSM; nunca fichas de otra empresa."""
+    points = {}
+    current = datetime.now(timezone.utc)
+    for row in db.query(Environment).filter(Environment.id_propiedad != p.id_propiedad):
+        data = row.datos
+        if not isinstance(data, dict) or data.get('fuente') != 'OpenStreetMap' or data.get('parcial') or not isinstance(data.get('servicios'), list): continue
+        try:
+            updated = datetime.fromisoformat(data['actualizado_en'])
+            age = (current-updated).total_seconds()
+            if age < 0 or age > 30*86400: continue
+        except (KeyError, ValueError, TypeError): continue
+        for item in data.get('servicios', []):
+            if not isinstance(item, dict): continue
+            a, b = item.get('latitud'), item.get('longitud')
+            if not isinstance(a, (float, int)) or not isinstance(b, (float, int)) or not math.isfinite(a) or not math.isfinite(b): continue
+            if not (-90 <= a <= 90 and -180 <= b <= 180): continue
+            ident = str(item.get('id', ''))
+            parts = ident.split('/')
+            if len(parts) != 2 or parts[0] not in ('node','way','relation') or not parts[1].isdigit(): continue
+            if item.get('categoria') not in ('hospitales','universidades','transporte','supermercados'): continue
+            meters = distance(p.latitud, p.longitud, a, b)
+            if meters > 5000: continue
+            if ident in points and points[ident][1] >= updated: continue
+            # Lista explícita: no copiar identificadores de inmuebles ni otros
+            # metadatos internos de la descarga de origen.
+            points[ident] = (dict(id=ident, nombre=str(item.get('nombre') or 'Sin nombre en OpenStreetMap'),
+                categoria=item['categoria'], latitud=a, longitud=b, distancia_m=round(meters),
+                url='https://www.openstreetmap.org/'+ident), updated)
+    if not points: return None
+    closest = sorted(points.values(), key=lambda item: item[0]['distancia_m'])[:500]
+    return dict(servicios=[item[0] for item in closest], fuente='OpenStreetMap',
+        proveedor='descargas_previas', parcial=True, fuente_url='https://www.openstreetmap.org/copyright',
+        actualizado_en=min(item[1] for item in closest).isoformat(), radio_m=5000,
+        latitud=p.latitud, longitud=p.longitud,
+        aviso='El proveedor no respondió. Se muestran servicios de descargas cercanas anteriores; la cobertura es parcial. Distancias en línea recta. Vuelve a consultar con conexión para actualizar.')
+
+
 @router.post('/decisiones/entorno/{ident}/actualizar')
 def refresh_environment(ident: int, db: Session = Depends(get_db), user=Depends(get_current_user)):
     p = properties(db, user).filter(m.Propiedad.id_propiedad == ident).first()
     if not p: raise HTTPException(404, 'Inmueble no encontrado.')
     # Reutiliza datos recientes sin golpear el servicio público repetidamente.
     r = db.get(Environment, ident)
-    if r and r.datos.get('latitud') == p.latitud and r.datos.get('longitud') == p.longitud:
+    if r and not r.datos.get('parcial') and r.datos.get('latitud') == p.latitud and r.datos.get('longitud') == p.longitud:
         try:
             if (datetime.now(timezone.utc)-datetime.fromisoformat(r.datos['actualizado_en'])).total_seconds() < 86400:
                 return r.datos
         except (ValueError, KeyError): pass
-    data = environment_data(p)
+    try:
+        data = environment_data(p)
+    except HTTPException as error:
+        if error.status_code != 503 or (r and not r.datos.get('parcial')): raise
+        data = nearby_cached_environment(db, p)
+        if data is None: raise
     if not r: r = Environment(id_propiedad=ident); db.add(r)
     r.datos = data; db.commit(); return data
 

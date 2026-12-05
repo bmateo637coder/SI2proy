@@ -43,6 +43,32 @@ def test_environment_provider_failure_preserves_previous_download(api,monkeypatc
     assert client.get('/api/decisiones/datos',headers=headers()).json()['entornos']['1']==cached
 
 
+def test_shared_public_points_fallback_is_partial_and_never_exposes_other_company_data(api,monkeypatch):
+    from fastapi import HTTPException
+    from decision_tools import now
+    client,factory=api
+    with factory() as db:
+        db.add_all([m.Caracteristica(id_propiedad=1,nombre='Latitud',valor='-17.73'), m.Caracteristica(id_propiedad=1,nombre='Longitud',valor='-63.175')])
+        db.add(Environment(id_propiedad=3,datos={'fuente':'OpenStreetMap','actualizado_en':now(),
+            'direccion_privada':'No copiar', 'servicios':[
+                {'id':'node/100','nombre':'Hospital público','categoria':'hospitales','latitud':-17.731,'longitud':-63.175,'id_propiedad':3},
+                {'id':'node/100','nombre':'Hospital público','categoria':'hospitales','latitud':-17.731,'longitud':-63.175},
+                {'id':'node/101','nombre':'Muy lejos','categoria':'hospitales','latitud':0,'longitud':0},
+            ]}));db.commit()
+    def unavailable(_):raise HTTPException(503,'Proveedor no disponible')
+    monkeypatch.setattr('decision_tools.environment_data',unavailable)
+    r=client.post('/api/decisiones/entorno/1/actualizar',headers=headers(),json={})
+    assert r.status_code==200,r.text
+    assert r.json()['parcial'] is True and len(r.json()['servicios'])==1
+    assert 100<=r.json()['servicios'][0]['distancia_m']<=120
+    assert 'id_propiedad' not in r.json()['servicios'][0] and 'direccion_privada' not in r.json()
+    assert set(client.get('/api/decisiones/datos',headers=headers()).json()['entornos'])=={'1'}
+    # La copia parcial no bloquea una consulta nueva durante 24 horas.
+    monkeypatch.setattr('decision_tools.environment_data',lambda _:dict(servicios=[],fuente='OpenStreetMap',actualizado_en=now(),latitud=-17.73,longitud=-63.175))
+    r=client.post('/api/decisiones/entorno/1/actualizar',headers=headers(),json={})
+    assert r.status_code==200 and not r.json().get('parcial')
+
+
 def test_profitability_and_edge_cases():
     r = profitability(Investment(**BASE))
     assert r['inversion'] == 105000 and r['ingresos_anuales'] == 7700
