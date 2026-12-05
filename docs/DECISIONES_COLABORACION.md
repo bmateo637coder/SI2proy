@@ -49,12 +49,14 @@ La web muestra mensajes en español junto a campos vacíos, formatos inválidos 
 
 - [Abrir la web publicada](https://bmateo637coder.github.io/SI2proy/login).
 - [Descargar APK 3.4.0](https://github.com/bmateo637coder/SI2proy/releases/download/mobile-3.4.0-40/Raices-3.4.0.apk) y [consultar versión y huella](https://github.com/bmateo637coder/SI2proy/releases/tag/mobile-3.4.0-40).
-- [Pruebas completas de API, Angular y Flutter](https://github.com/bmateo637coder/SI2proy/actions/runs/47548631617): 112 pruebas API, 17 unitarias web, 20 recorridos Playwright y 35 pruebas Flutter.
+- [Pruebas completas de API, Angular y Flutter](https://github.com/bmateo637coder/SI2proy/actions/runs/47550147912): 113 pruebas API, 17 unitarias web, 20 recorridos Playwright y 35 pruebas Flutter.
 - [Integración Android y compilación firmada](https://github.com/bmateo637coder/SI2proy/actions/runs/47472317005): tres suites en emulador, SQLite nativo y navegación de las cuatro herramientas nuevas. La primera ejecución tuvo una interrupción de conexión del emulador; la repetición terminó correctamente sin omitir pruebas.
 
 La comprobación adicional sobre producción inició sesión como SaaS, comparó inmuebles reales, consultó tres escenarios del alcance global, verificó un acuerdo confirmado por ambas partes y mostró servicios reales del entorno. Se repitió la consulta de escenarios sin conexión. Las pantallas se comprobaron a 1440 y 375 píxeles, sin desbordamiento del contenido ni errores JavaScript.
 
 Se crearon 12 escenarios personales de muestra (tres por inmobiliaria y tres en «Todas»), nueve solicitudes y tres propuestas en estados Propuesta, Aceptada y Acordada. Repetir la carga no añadió duplicados. Los 37 inmuebles y 16 contratos preexistentes conservaron sus cantidades por empresa; no se registraron ventas ni pagos por estos ejemplos. Los entornos dependen de disponibilidad y cobertura del proveedor: una descarga fallida se informa y no se reemplaza con puntos ficticios.
+
+La comprobación final encontró cuatro entornos descargados por inmobiliaria: 12 inmuebles en total, incluidos los nueve disponibles del catálogo que tienen coordenadas registradas. Todos esos nueve cuentan con servicios descargados; las respuestas finales provinieron de las consultas al proveedor, sin utilizar la alternativa parcial. Se guardó también un respaldo SQL después de verificar los datos. Los inmuebles sin ubicación requieren registrar sus coordenadas para consultar servicios cercanos.
 
 APK: paquete `com.inmobiliaria.inmobiliaria_mobile`, versión `3.4.0`, código `2740`, 64 646 270 bytes. SHA-256 del archivo: `e464f2064ca7f085672f03b351f7f3581aca9ede0a54480e4a2ec447b8431f85`. Certificado SHA-256: `bf728aa48472f871efb796107ebeb25e3c4484a843232952bb915bf12953ecd2`, igual al de la versión anterior. Se verificó también la descarga pública sin autenticación. Instalar encima de la app anterior, abrir una vez con Internet y esperar la descarga antes de usarla offline.
 
