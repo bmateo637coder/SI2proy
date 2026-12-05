@@ -4,6 +4,7 @@ Los cálculos son reproducibles, los datos ausentes nunca se inventan y los
 acuerdos requieren confirmación de ambas inmobiliarias con control de versión.
 """
 import math
+import logging
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Literal
@@ -19,6 +20,13 @@ from sprint4_core import numeric, attr
 from sprint4_ia import normalizar
 
 router = APIRouter(prefix='/api', tags=['Decisiones y colaboración'])
+
+# Instancias públicas con cobertura mundial y uso permitido en aplicaciones.
+# https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances
+OVERPASS_ENDPOINTS = (
+    'https://overpass.private.coffee/api/interpreter',
+    'https://maps.vk.com/osm/tools/overpass/api/interpreter',
+)
 
 
 def now():
@@ -325,20 +333,38 @@ def environment_data(p):
     lat, lon = p.latitud, p.longitud
     if lat is None or lon is None or not (-85 <= lat <= 85 and -180 <= lon <= 180):
         raise HTTPException(422, 'Este inmueble no tiene coordenadas válidas. Registra su ubicación para consultar el entorno.')
-    query = f'[out:json][timeout:15];(nwr(around:5000,{lat},{lon})[amenity~"^(hospital|university|bus_station)$"];nwr(around:5000,{lat},{lon})[shop=supermarket];node(around:5000,{lat},{lon})[highway=bus_stop];);out center 500;'
-    req = URLRequest('https://overpass-api.de/api/interpreter', data=urlencode({'data': query}).encode(), headers={'User-Agent': 'Raices-SI2/3.4 (real-estate neighborhood viewer)'})
-    try:
-        with urlopen(req, timeout=22) as response: raw = json.load(response)
-    except Exception:
+    query = f'[out:json][timeout:8];(nwr(around:5000,{lat},{lon})[amenity~"^(hospital|university|bus_station)$"];nwr(around:5000,{lat},{lon})[shop=supermarket];node(around:5000,{lat},{lon})[highway=bus_stop];);out center 500;'
+    raw = None
+    provider = None
+    for endpoint in OVERPASS_ENDPOINTS:
+        req = URLRequest(endpoint, data=urlencode({'data': query}).encode(), headers={
+            'User-Agent': 'Raices-SI2/3.4 (real-estate neighborhood viewer)',
+            'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json'})
+        try:
+            with urlopen(req, timeout=12) as response: candidate = json.load(response)
+            # Overpass puede devolver HTTP 200 con un error o resultados parciales.
+            if not isinstance(candidate, dict) or not isinstance(candidate.get('elements'), list) or candidate.get('remark'):
+                raise ValueError('Respuesta incompleta del proveedor')
+            raw, provider = candidate, endpoint
+            break
+        except Exception as error:
+            # Solo metadatos técnicos: nunca coordenadas, respuestas ni secretos.
+            logging.getLogger(__name__).warning('Entorno: proveedor=%s error=%s estado=%s', endpoint, type(error).__name__, getattr(error, 'code', '-'))
+    if raw is None:
         raise HTTPException(503, 'OpenStreetMap no está disponible. Puedes consultar la última descarga si existe y volver a intentar luego.') from None
     pois = []
     for e in raw.get('elements', []):
+        if not isinstance(e, dict) or not isinstance(e.get('tags', {}), dict): continue
         tags, center = e.get('tags', {}), e.get('center', e)
+        if not isinstance(center, dict): continue
         a, b = center.get('lat'), center.get('lon')
-        if a is None or b is None: continue
+        if not isinstance(a, (float, int)) or not isinstance(b, (float, int)) or not math.isfinite(a) or not math.isfinite(b) or not (-90 <= a <= 90 and -180 <= b <= 180): continue
+        if e.get('type') not in ('node', 'way', 'relation') or not isinstance(e.get('id'), int): continue
+        if distance(lat, lon, a, b) > 5000: continue
+        if tags.get('amenity') not in ('hospital', 'university', 'bus_station') and tags.get('shop') != 'supermarket' and tags.get('highway') != 'bus_stop': continue
         category = 'hospitales' if tags.get('amenity') == 'hospital' else 'universidades' if tags.get('amenity') == 'university' else 'supermercados' if tags.get('shop') == 'supermarket' else 'transporte'
         pois.append(dict(id=f"{e['type']}/{e['id']}", nombre=tags.get('name') or 'Sin nombre en OpenStreetMap', categoria=category, latitud=a, longitud=b, distancia_m=round(distance(lat, lon, a, b)), url=f"https://www.openstreetmap.org/{e['type']}/{e['id']}"))
-    return dict(servicios=sorted(pois, key=lambda p: p['distancia_m']), fuente='OpenStreetMap', fuente_url='https://www.openstreetmap.org/copyright', actualizado_en=now(), radio_m=5000, latitud=lat, longitud=lon, aviso='Distancias en línea recta. La cobertura de OpenStreetMap puede ser incompleta; no representa tiempos de viaje.')
+    return dict(servicios=sorted(pois, key=lambda p: p['distancia_m']), fuente='OpenStreetMap', proveedor=provider, fuente_url='https://www.openstreetmap.org/copyright', actualizado_en=now(), radio_m=5000, latitud=lat, longitud=lon, aviso='Distancias en línea recta. La cobertura de OpenStreetMap puede ser incompleta; no representa tiempos de viaje.')
 
 
 @router.post('/decisiones/entorno/{ident}/actualizar')

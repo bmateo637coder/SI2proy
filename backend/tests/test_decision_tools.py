@@ -8,6 +8,41 @@ from decision_tools import Environment, Investment, profitability, distance
 BASE = dict(nombre='Escenario base', precio='100000', compra_gastos='3000', reforma='2000', alquiler_mensual='700', gastos_anuales='600', mantenimiento_anual='400', vacancia_meses='1', administracion_pct='5')
 
 
+def test_environment_fails_over_without_storing_partial_or_invalid_services(monkeypatch):
+    import io, json
+    from types import SimpleNamespace
+    from decision_tools import environment_data, OVERPASS_ENDPOINTS
+    calls=[]
+    responses=[{'remark':'runtime error: Query timed out', 'elements':[]}, {'elements':[
+        {'type':'node','id':1,'lat':-17.73,'lon':-63.175,'tags':{'amenity':'hospital','name':'Hospital de prueba'}},
+        {'type':'node','id':2,'lat':-18.73,'lon':-63.175,'tags':{'shop':'supermarket'}},
+        {'type':'node','id':3,'lat':float('nan'),'lon':-63.175,'tags':{'amenity':'hospital'}},
+        {'type':'node','id':4,'lat':-17.73,'lon':-63.175,'tags':{'amenity':'restaurant'}},
+    ]}]
+    def remote(request,timeout):
+        calls.append((request.full_url,timeout))
+        return io.BytesIO(json.dumps(responses.pop(0)).encode())
+    monkeypatch.setattr('urllib.request.urlopen',remote)
+    result=environment_data(SimpleNamespace(latitud=-17.73,longitud=-63.175))
+    assert [u for u,_ in calls]==list(OVERPASS_ENDPOINTS)
+    assert all(t<=12 for _,t in calls)
+    assert result['proveedor']==OVERPASS_ENDPOINTS[1]
+    assert len(result['servicios'])==1 and result['servicios'][0]['categoria']=='hospitales'
+
+
+def test_environment_provider_failure_preserves_previous_download(api,monkeypatch):
+    import io
+    client,factory=api
+    cached={'servicios':[], 'latitud':-17.73,'longitud':-63.175,'actualizado_en':'2020-01-01T00:00:00+00:00'}
+    with factory() as db:
+        p=db.get(m.Propiedad,1);p.latitud=-17.73;p.longitud=-63.175
+        db.add(Environment(id_propiedad=1,datos=cached));db.commit()
+    monkeypatch.setattr('urllib.request.urlopen',lambda *args,**kwargs:io.BytesIO(b'<html>provider unavailable</html>'))
+    r=client.post('/api/decisiones/entorno/1/actualizar',headers=headers(),json={})
+    assert r.status_code==503
+    assert client.get('/api/decisiones/datos',headers=headers()).json()['entornos']['1']==cached
+
+
 def test_profitability_and_edge_cases():
     r = profitability(Investment(**BASE))
     assert r['inversion'] == 105000 and r['ingresos_anuales'] == 7700
