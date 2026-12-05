@@ -7,6 +7,8 @@ import json
 import os
 import re
 import time
+import base64
+import hashlib
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit, unquote
 from urllib.request import Request, urlopen
@@ -252,15 +254,22 @@ def deploy(service, url):
     except (ValueError, TypeError): raise SystemExit('La clave de auditoría configurada no es válida; se conserva la versión activa.') from None
     if persistent_audit:
         _, call = audit_session(service, url)
-        records = call('/admin/bitacora?' + urlencode({'dev_key':key}))
+        variants=list(dict.fromkeys([key,base64.b64encode(base64.urlsafe_b64decode(key)).decode()]))
+        records=None
+        for spelling in variants:
+            try:
+                records = call('/admin/bitacora?' + urlencode({'dev_key':spelling}));break
+            except SystemExit:pass
         if not isinstance(records,list): raise SystemExit('No se pudo verificar la clave de la auditoría activa.')
         print('Clave existente verificada con la bitácora activa; no se rota ni se imprime.',flush=True)
+    key=base64.urlsafe_b64encode(base64.urlsafe_b64decode(key)).decode()
     # Reaplicar el mismo valor verificado fuerza su inclusión en la configuración
     # del siguiente arranque. No se genera ni sustituye la clave de cifrado.
     api(f"services/{service_id}/env-vars/BITACORA_FERNET_KEY", "PUT", {"value":key})
     # Nombre explícito de la aplicación para evitar que otra configuración de
     # arranque sustituya el nombre heredado. Es exactamente la misma clave.
     api(f"services/{service_id}/env-vars/RAICES_AUDIT_KEY", "PUT", {"value":key})
+    api(f"services/{service_id}/env-vars/RAICES_AUDIT_SHA256", "PUT", {"value":hashlib.sha256(key.encode()).hexdigest()})
     # Solo se actualiza Python: las credenciales y DATABASE_URL se conservan.
     api(f"services/{service_id}/env-vars/PYTHON_VERSION", "PUT", {"value": "3.12.10"})
     api(f"services/{service_id}", "PATCH", {

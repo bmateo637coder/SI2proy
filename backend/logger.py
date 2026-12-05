@@ -7,6 +7,8 @@ import uuid
 from sqlalchemy import Column, Integer, String, Text
 from sqlalchemy.orm import Session
 from database.database import Base, engine
+from audit_key import canonical_key, load_key
+import hmac
 
 
 class RegistroAuditoria(Base):
@@ -15,15 +17,15 @@ class RegistroAuditoria(Base):
     identidad = Column(String(80), nullable=False, unique=True)
     contenido = Column(Text, nullable=False)
 
-_fernet_key = (os.getenv("RAICES_AUDIT_KEY") or os.getenv("BITACORA_FERNET_KEY") or '').strip()
+_fernet_key = os.getenv("RAICES_AUDIT_KEY") or os.getenv("BITACORA_FERNET_KEY") or ''
 if not _fernet_key:
     raise RuntimeError("BITACORA_FERNET_KEY debe estar configurada antes de iniciar la aplicación.")
 
-DEV_SECRET_KEY = _fernet_key.encode("utf-8")
 try:
+    DEV_SECRET_KEY = load_key(_fernet_key, os.getenv('RAICES_AUDIT_SHA256','')).encode('ascii')
     fernet = Fernet(DEV_SECRET_KEY)
 except ValueError:
-    raise RuntimeError(f'BITACORA_FERNET_KEY no tiene formato Fernet válido en el proceso de arranque (longitud: {len(DEV_SECRET_KEY)} bytes). No se generó otra clave para conservar el historial.') from None
+    raise RuntimeError(f'La clave de auditoría recibida no coincide con el formato o huella verificados (longitud: {len(_fernet_key)} caracteres). No se generó otra clave.') from None
 LOG_FILE_PATH = os.path.join(os.path.dirname(__file__), "bitacora_segura.log")
 
 def log_accion_segura(ip: str, usuario: str, accion: str):
@@ -53,7 +55,7 @@ def leer_bitacora_segura(dev_key: str):
     """
     Lee el archivo encriptado, desencripta línea por línea y devuelve la lista de registros.
     """
-    if dev_key != DEV_SECRET_KEY.decode('utf-8'):
+    if not hmac.compare_digest(canonical_key(dev_key), DEV_SECRET_KEY.decode('utf-8')):
         raise ValueError("Llave de desarrollador inválida")
         
     try:
@@ -82,7 +84,7 @@ def leer_bitacora_segura(dev_key: str):
 
 
 def importar_bitacora(dev_key, registros):
-    if dev_key != DEV_SECRET_KEY.decode('utf-8'):
+    if not hmac.compare_digest(canonical_key(dev_key), DEV_SECRET_KEY.decode('utf-8')):
         raise ValueError('Llave de desarrollador inválida')
     canonical = json.dumps(registros, ensure_ascii=False, sort_keys=True)
     batch = hashlib.sha256(canonical.encode()).hexdigest()
